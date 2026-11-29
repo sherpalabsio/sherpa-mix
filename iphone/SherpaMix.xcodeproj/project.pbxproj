@@ -39,6 +39,7 @@
 		6037BE5913AC29FD58892107 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		61285AC7573BC828E05079CC /* SherpaMix.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = SherpaMix.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		65D82E15D95F0F02C7DEBB89 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		90DB289D7D00ACECE855C74F /* Local.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Local.xcconfig; sourceTree = "<group>"; };
 		92FDA1E240C174E6235BC690 /* montserrat-600.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "montserrat-600.ttf"; sourceTree = "<group>"; };
 		B3183FF7A87812246CA40A3A /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		B3543B184DAFF27ACE3D0F5A /* Downloader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Downloader.swift; sourceTree = "<group>"; };
@@ -68,9 +69,19 @@
 			path = SherpaMix;
 			sourceTree = "<group>";
 		};
+		89706F620D2365968F53A859 /* iphone */ = {
+			isa = PBXGroup;
+			children = (
+				90DB289D7D00ACECE855C74F /* Local.xcconfig */,
+			);
+			name = iphone;
+			path = .;
+			sourceTree = "<group>";
+		};
 		9292AC9FCCD78B5EDD0A6631 = {
 			isa = PBXGroup;
 			children = (
+				89706F620D2365968F53A859 /* iphone */,
 				795B7FC541AAF2FC64F71E56 /* SherpaMix */,
 				EE3967BB11F76225227B197B /* Products */,
 			);
@@ -126,6 +137,7 @@
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
 					0EE6F715F5644709DFC707A5 = {
+						DevelopmentTeam = 58L4CU467Z;
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -188,6 +200,7 @@
 /* Begin XCBuildConfiguration section */
 		461AFAA3207A214821F7DB33 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 90DB289D7D00ACECE855C74F /* Local.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -271,6 +284,7 @@
 		};
 		A72E2FF73AB393FCBB0C7BD0 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 90DB289D7D00ACECE855C74F /* Local.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;

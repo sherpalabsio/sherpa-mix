@@ -58,7 +58,7 @@ and everything works offline; changes made offline reach the server later.
 Install (free Apple account, the app has to be reinstalled every 7 days):
 
 1. `cd iphone && xcodegen` (after changing `project.yml` or adding files).
-2. Open `iphone/SherpaMix.xcodeproj`, pick your team under Signing & Capabilities.
+2. Put your Apple team id in `iphone/Local.xcconfig` (copy the `.example`), open `iphone/SherpaMix.xcodeproj`.
 3. Plug in the iPhone, pick it as the run target, press Run.
 4. On the phone: Settings → General → VPN & Device Management → trust the developer.
 5. In the app's Settings tab: the server address and the password.
