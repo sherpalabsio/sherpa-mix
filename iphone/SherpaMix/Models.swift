@@ -19,6 +19,15 @@ struct Item: Codable, Identifiable, Equatable {
     var meta: String { [Fmt.day(publishedOn), Fmt.length(durationSeconds)].compactMap { $0 }.joined(separator: " · ") }
 }
 
+/// Something to check later, at a second in a video.
+struct Note: Codable, Identifiable, Equatable {
+    let id: String
+    let itemId: Int
+    let atSeconds: Int
+    let text: String
+    var doneAt: String?
+}
+
 struct Folder: Codable {
     let id: Int
     let name: String

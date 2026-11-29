@@ -8,11 +8,12 @@ final class Store: ObservableObject {
     @Published private(set) var todo: [Item] = []
     @Published private(set) var listened: [Item] = []
     @Published private(set) var folders: [String] = []
+    @Published private(set) var notes: [Note] = []
     @Published private(set) var phoneProgress: [Int: Int] = [:]
     @Published var error: String?
 
-    private struct Cache: Codable { var todo: [Item], listened: [Item], folders: [String] }
-    private struct Pending: Codable { var path: String, body: [String: String]? }
+    private struct Cache: Codable { var todo: [Item], listened: [Item], folders: [String], notes: [Note]? }
+    private struct Pending: Codable { var path: String, body: [String: String]?, method: String? }
 
     private var pending: [Pending] {
         get { (try? JSONDecoder().decode([Pending].self, from: UserDefaults.standard.data(forKey: "pending") ?? Data())) ?? [] }
@@ -28,6 +29,7 @@ final class Store: ObservableObject {
             todo = cache.todo
             listened = cache.listened
             folders = cache.folders
+            notes = cache.notes ?? []
         }
         Downloader.shared.onProgress = { [weak self] id, percent in self?.phoneProgress[id] = percent }
         Downloader.shared.onDone = { [weak self] id, saved in self?.downloadDone(id, saved: saved) }
@@ -75,10 +77,12 @@ final class Store: ObservableObject {
             async let f: [Folder] = API.get("/folders")
             async let t: [Item] = API.get("/items?list=todo")
             async let l: [Item] = API.get("/items?list=listened")
-            let (newFolders, newTodo, newListened) = try await (f, t, l)
+            async let n: [Note] = API.get("/notes")
+            let (newFolders, newTodo, newListened, newNotes) = try await (f, t, l, n)
             folders = newFolders.map(\.name)
             todo = newTodo
             listened = newListened
+            notes = newNotes
             error = nil
             save()
         } catch {
@@ -91,7 +95,7 @@ final class Store: ObservableObject {
     }
 
     private func save() {
-        try? JSONEncoder().encode(Cache(todo: todo, listened: listened, folders: folders)).write(to: Files.cache)
+        try? JSONEncoder().encode(Cache(todo: todo, listened: listened, folders: folders, notes: notes)).write(to: Files.cache)
     }
 
     private func startDownloads() async {
@@ -188,13 +192,36 @@ final class Store: ObservableObject {
         queue("/items/\(item.id)/move", body: ["folder": folder])
     }
 
+    func notes(for itemId: Int) -> [Note] {
+        notes.filter { $0.itemId == itemId }.sorted { $0.atSeconds < $1.atSeconds }
+    }
+
+    func addNote(_ item: Item, at seconds: Int, text: String) {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        let note = Note(id: UUID().uuidString, itemId: item.id, atSeconds: max(0, seconds), text: text)
+        notes.append(note)
+        queue("/notes", body: ["id": note.id, "item_id": "\(item.id)", "at_seconds": "\(note.atSeconds)", "text": text])
+    }
+
+    func setDone(_ note: Note, _ done: Bool) {
+        guard let i = notes.firstIndex(where: { $0.id == note.id }) else { return }
+        notes[i].doneAt = done ? Fmt.nowServer() : nil
+        queue("/notes/\(note.id)/\(done ? "done" : "open")")
+    }
+
+    func deleteNote(_ note: Note) {
+        notes.removeAll { $0.id == note.id }
+        queue("/notes/\(note.id)", method: "DELETE")
+    }
+
     private func replace(_ item: Item) {
         if let i = todo.firstIndex(where: { $0.id == item.id }) { todo[i] = item }
         if let i = listened.firstIndex(where: { $0.id == item.id }) { listened[i] = item }
     }
 
-    private func queue(_ path: String, body: [String: String]? = nil) {
-        pending.append(Pending(path: path, body: body))
+    private func queue(_ path: String, body: [String: String]? = nil, method: String = "POST") {
+        pending.append(Pending(path: path, body: body, method: method))
         save()
         Task { await sync() }
     }
@@ -202,7 +229,7 @@ final class Store: ObservableObject {
     private func sendPending() async {
         while let next = pending.first {
             do {
-                _ = try await API.send(next.path, method: "POST", body: next.body)
+                _ = try await API.send(next.path, method: next.method ?? "POST", body: next.body)
             } catch let error as APIError where error.message.hasPrefix("Server error 4") {
                 // The server refused it for good (say, the video was deleted). Drop it.
             } catch {

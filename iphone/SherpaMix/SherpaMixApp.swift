@@ -46,7 +46,7 @@ struct SherpaMixApp: App {
     }
 }
 
-enum Tab { case todo, listened, settings }
+enum Tab { case todo, listened, notes, settings }
 
 struct RootView: View {
     @EnvironmentObject var store: Store
@@ -60,6 +60,7 @@ struct RootView: View {
             switch tab {
             case .todo: ListScreen(listened: false) { showPlayer = true }
             case .listened: ListScreen(listened: true) { showPlayer = true }
+            case .notes: NotesScreen { showPlayer = true }
             case .settings: SettingsView()
             }
             if tab != .settings { MiniPlayer { showPlayer = true } }
@@ -96,6 +97,7 @@ struct TabBar: View {
         HStack(spacing: 0) {
             item("To listen", .todo)
             item("Listened", .listened)
+            item("Notes", .notes)
             item("Settings", .settings)
         }
         .frame(height: 50)
@@ -107,8 +109,8 @@ struct TabBar: View {
         Button { tab = value } label: {
             VStack(spacing: 6) {
                 Text(label.uppercased())
-                    .font(Theme.text(10, tab == value ? .bold : .semibold))
-                    .tracking(2.5)
+                    .font(Theme.text(9, tab == value ? .bold : .semibold))
+                    .tracking(1.5)
                     .foregroundStyle(tab == value ? Theme.ink : Theme.grey)
                 Rectangle().fill(Theme.ink).frame(width: 26, height: 3).opacity(tab == value ? 1 : 0)
             }

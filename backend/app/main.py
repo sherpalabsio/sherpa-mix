@@ -283,6 +283,59 @@ def delete_folder(folder_id: int) -> list[dict]:
         return _folders(conn)
 
 
+class NewNote(BaseModel):
+    id: str  # made by the phone, so a note added offline and sent twice is saved once
+    item_id: int
+    at_seconds: int
+    text: str
+
+
+def _note(conn, note_id: str) -> dict:
+    row = conn.execute("select * from notes where id = ?", (note_id,)).fetchone()
+    if not row:
+        raise HTTPException(404, "no such note")
+    return dict(row)
+
+
+@api.get("/notes")
+def list_notes() -> list[dict]:
+    with db.session() as conn:
+        return [dict(r) for r in conn.execute("select * from notes order by item_id, at_seconds")]
+
+
+@api.post("/notes", status_code=201)
+def add_note(body: NewNote) -> dict:
+    text = body.text.strip()
+    if not text:
+        raise HTTPException(422, "note is empty")
+    with db.session() as conn:
+        get_item(conn, body.item_id)
+        conn.execute(
+            "insert into notes (id, item_id, at_seconds, text) values (?, ?, ?, ?) on conflict (id) do nothing",
+            (body.id, body.item_id, max(0, body.at_seconds), text),
+        )
+        return _note(conn, body.id)
+
+
+@api.post("/notes/{note_id}/done")
+def note_done(note_id: str) -> dict:
+    with db.session() as conn:
+        conn.execute("update notes set done_at = coalesce(done_at, datetime('now')) where id = ?", (note_id,))
+        return _note(conn, note_id)
+
+
+@api.post("/notes/{note_id}/open")
+def note_open(note_id: str) -> dict:
+    with db.session() as conn:
+        conn.execute("update notes set done_at = null where id = ?", (note_id,))
+        return _note(conn, note_id)
+
+
+@api.delete("/notes/{note_id}", status_code=204)
+def delete_note(note_id: str) -> None:
+    with db.session() as conn:
+        conn.execute("delete from notes where id = ?", (note_id,))
+
 
 @app.get("/health")
 def health() -> dict:

@@ -17,6 +17,7 @@
 		A783FA13151FA794B7D8B9A9 /* API.swift in Sources */ = {isa = PBXBuildFile; fileRef = 175018EE491C21E12825002F /* API.swift */; };
 		B159C5E37BADD393BDB18721 /* ListViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7804310AAFC52D80E8844D2 /* ListViews.swift */; };
 		CBAD3DD03DED508E0C70E5A4 /* montserrat-700.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 08560DA229E1CF1DE026A424 /* montserrat-700.ttf */; };
+		D20845C404AB9EF4D63D0236 /* NotesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF770A5495770D9D95EFE908 /* NotesView.swift */; };
 		D7C014F60432003E52097375 /* SherpaMixApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25AC97D3410BC4B909F4FDFD /* SherpaMixApp.swift */; };
 		DD03DEE6C7A712C7BB7E7F32 /* big-shoulders-display-800.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 1D7346563F7F9D17059C592D /* big-shoulders-display-800.ttf */; };
 		EE9BB9A50047B287F15FFAFC /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 6037BE5913AC29FD58892107 /* Assets.xcassets */; };
@@ -43,6 +44,7 @@
 		B3543B184DAFF27ACE3D0F5A /* Downloader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Downloader.swift; sourceTree = "<group>"; };
 		D74380579E2A2B6C456A0992 /* Player.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Player.swift; sourceTree = "<group>"; };
 		D7804310AAFC52D80E8844D2 /* ListViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListViews.swift; sourceTree = "<group>"; };
+		EF770A5495770D9D95EFE908 /* NotesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -55,6 +57,7 @@
 				39823B14EC502167619BF6E6 /* Info.plist */,
 				D7804310AAFC52D80E8844D2 /* ListViews.swift */,
 				65D82E15D95F0F02C7DEBB89 /* Models.swift */,
+				EF770A5495770D9D95EFE908 /* NotesView.swift */,
 				D74380579E2A2B6C456A0992 /* Player.swift */,
 				358CD7FE38AEDBF7DD12B56A /* PlayerViews.swift */,
 				B3183FF7A87812246CA40A3A /* SettingsView.swift */,
@@ -182,6 +185,7 @@
 				FB7ECEF43A60B453EFC702F3 /* Downloader.swift in Sources */,
 				B159C5E37BADD393BDB18721 /* ListViews.swift in Sources */,
 				594E35B5110FAB28233734DA /* Models.swift in Sources */,
+				D20845C404AB9EF4D63D0236 /* NotesView.swift in Sources */,
 				2A8E88EF4800C79FB6185D1A /* Player.swift in Sources */,
 				F7158B2E62C20A0B406D8EFB /* PlayerViews.swift in Sources */,
 				99FC8D9D186C4023A7A4BF8A /* SettingsView.swift in Sources */,

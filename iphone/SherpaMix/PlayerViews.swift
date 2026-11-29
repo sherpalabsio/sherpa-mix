@@ -6,21 +6,23 @@ struct PlayerView: View {
     @EnvironmentObject var player: Player
     @Environment(\.dismiss) private var dismiss
     @State private var dragging: Double?
+    @State private var noteAt: Int?
 
     var body: some View {
         if let item = player.current {
             VStack(alignment: .leading, spacing: 16) {
                 Thumb(item: item)
-                    .aspectRatio(16 / 9, contentMode: .fit)
                     .frame(maxWidth: .infinity)
+                    .frame(height: 160)
+                    .clipped()
 
                 VStack(alignment: .leading, spacing: 10) {
                     Text(item.displayTitle.uppercased())
-                        .font(Theme.display(38))
+                        .font(Theme.display(32))
                         .lineSpacing(-4)
                         .tracking(0.5)
                         .foregroundStyle(Theme.ink)
-                        .lineLimit(3)
+                        .lineLimit(2)
                         .minimumScaleFactor(0.7)
                     HStack(alignment: .bottom, spacing: 14) {
                         if let channel = item.channel { SpacedLabel(text: channel, size: 10) }
@@ -49,10 +51,16 @@ struct PlayerView: View {
                 }
                 .padding(.horizontal, 20)
 
-                Spacer(minLength: 0)
+                let notes = store.notes(for: item.id)
+                if notes.isEmpty {
+                    Spacer(minLength: 0)
+                } else {
+                    VideoNotes(notes: notes) { player.seek(to: Double($0.atSeconds)) }
+                }
 
                 VStack(spacing: 8) {
-                    Scrubber(value: dragging ?? player.time, total: max(player.duration, 1)) { dragging = $0 } onEnd: {
+                    Scrubber(value: dragging ?? player.time, total: max(player.duration, 1),
+                             marks: notes.map { Double($0.atSeconds) }) { dragging = $0 } onEnd: {
                         player.seek(to: $0)
                         dragging = nil
                     }
@@ -79,12 +87,128 @@ struct PlayerView: View {
                     SkipButton(forward: true) { player.skip(10) }
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.bottom, 10)
+
+                Button { noteAt = Int(player.time) } label: {
+                    Label("Note at \(Fmt.clock(player.time))", systemImage: "pencil")
+                }
+                .buttonStyle(BlockButtonStyle(filled: false))
+                .padding(.horizontal, 20)
             }
             .padding(.bottom, 16)
             .background(Theme.background.ignoresSafeArea())
+            .sheet(item: Binding(get: { noteAt.map(NoteStart.init) }, set: { noteAt = $0?.id })) { start in
+                NoteSheet(item: item, seconds: start.id)
+            }
         } else {
             Color.clear.onAppear { dismiss() }
+        }
+    }
+}
+
+private struct NoteStart: Identifiable { let id: Int }
+
+/// The notes of the video in the player. Tap one to jump there.
+struct VideoNotes: View {
+    let notes: [Note]
+    let jump: (Note) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("NOTES · \(notes.count)").font(Theme.text(10, .bold)).tracking(3).foregroundStyle(Theme.soft)
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(notes) { note in
+                        Button { jump(note) } label: {
+                            HStack(spacing: 12) {
+                                Text(Fmt.clock(Double(note.atSeconds))).font(Theme.text(12, .bold)).frame(width: 52, alignment: .leading)
+                                Text(note.text).font(Theme.text(13)).lineLimit(1)
+                                    .foregroundStyle(note.doneAt == nil ? Theme.ink : Theme.grey)
+                                Spacer(minLength: 0)
+                            }
+                            .frame(height: 44)
+                            .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Theme.ink)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 20)
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+}
+
+/// Write a note. Playback pauses while it's open. Drag the time up or down to move it by seconds.
+struct NoteSheet: View {
+    @EnvironmentObject var store: Store
+    @EnvironmentObject var player: Player
+    @Environment(\.dismiss) private var dismiss
+    let item: Item
+    @State var seconds: Int
+    @State private var dragStart: Int?
+    @State private var text = ""
+    @State private var wasPlaying = false
+    @FocusState private var focused: Bool
+
+    init(item: Item, seconds: Int) {
+        self.item = item
+        _seconds = State(initialValue: seconds)
+    }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            HStack {
+                Button("CANCEL") { dismiss() }
+                    .font(Theme.text(10, .bold)).tracking(2.5).foregroundStyle(Theme.soft)
+                    .frame(height: 44)
+                Spacer()
+                SpacedLabel(text: "Note at \(Fmt.clock(Double(seconds)))")
+                    .frame(height: 44)
+                    .contentShape(Rectangle())
+                    .gesture(DragGesture(minimumDistance: 4)
+                        .onChanged { drag in
+                            let start = dragStart ?? seconds
+                            dragStart = start
+                            let limit = max(Int(player.duration), 0)
+                            seconds = min(max(start + Int(drag.translation.height / 12), 0), limit)
+                        }
+                        .onEnded { _ in dragStart = nil })
+                    .accessibilityAdjustableAction { direction in
+                        seconds = max(0, seconds + (direction == .increment ? 1 : -1))
+                    }
+                Spacer()
+                Button("SAVE") {
+                    store.addNote(item, at: seconds, text: text)
+                    dismiss()
+                }
+                .font(Theme.text(10, .bold)).tracking(2.5).foregroundStyle(.white)
+                .padding(.horizontal, 16).frame(height: 36)
+                .background(Theme.ink)
+                .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            TextField("", text: $text, axis: .vertical)
+                .accessibilityLabel("Note")
+                .lineLimit(3, reservesSpace: true)
+                .font(Theme.text(15))
+                .focused($focused)
+                .padding(.horizontal, 12).padding(.vertical, 10)
+                .overlay(Rectangle().stroke(Theme.ink, lineWidth: 2))
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 14)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .presentationDetents([.height(190)])
+        .presentationDragIndicator(.visible)
+        .background(Color.white)
+        .onAppear {
+            wasPlaying = player.isPlaying
+            if wasPlaying { player.toggle() }
+            focused = true
+        }
+        .onDisappear {
+            if wasPlaying && !player.isPlaying { player.toggle() }
         }
     }
 }
@@ -108,6 +232,7 @@ struct SkipButton: View {
 struct Scrubber: View {
     let value: Double
     let total: Double
+    var marks: [Double] = []
     let onDrag: (Double) -> Void
     let onEnd: (Double) -> Void
 
@@ -116,6 +241,10 @@ struct Scrubber: View {
             let fraction = min(max(value / total, 0), 1)
             ZStack(alignment: .leading) {
                 ProgressLine(fraction: fraction)
+                ForEach(marks, id: \.self) { mark in
+                    Rectangle().fill(Theme.ink).frame(width: 2, height: 17)
+                        .offset(x: geo.size.width * min(max(mark / total, 0), 1) - 1)
+                }
                 Circle()
                     .fill(Theme.ink)
                     .frame(width: 15, height: 15)

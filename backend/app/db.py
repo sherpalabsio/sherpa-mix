@@ -29,6 +29,15 @@ create table if not exists items (
   on_phone_at text,
   listened_at text
 );
+
+create table if not exists notes (
+  id text primary key,
+  item_id integer not null references items(id) on delete cascade,
+  at_seconds integer not null,
+  text text not null,
+  created_at text not null default (datetime('now')),
+  done_at text
+);
 """
 
 
