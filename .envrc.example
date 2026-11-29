@@ -1,5 +1,3 @@
-# Copy to .envrc and fill in. .envrc is git-ignored.
-
 # API token the Chrome extension and iPhone app send with every request.
 # Make one with: python3 -c 'import secrets; print(secrets.token_urlsafe(32))'
 export SHERPA_MIX_TOKEN=
