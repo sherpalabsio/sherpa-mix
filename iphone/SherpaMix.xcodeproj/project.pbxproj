@@ -1,0 +1,368 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		083A320D3B55204BFAB89AED /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 415075481D26CDCDDA7E60EB /* Theme.swift */; };
+		1D9B467BF3C06DBB5775388F /* Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3329F6AFBF7E9420EDBC99CA /* Store.swift */; };
+		2A8E88EF4800C79FB6185D1A /* Player.swift in Sources */ = {isa = PBXBuildFile; fileRef = D74380579E2A2B6C456A0992 /* Player.swift */; };
+		363ACF5C301821045E32BB2C /* montserrat-600.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 92FDA1E240C174E6235BC690 /* montserrat-600.ttf */; };
+		36B86E008EA029F220C7A790 /* montserrat-500.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 236867051D8AF507C77E2D04 /* montserrat-500.ttf */; };
+		594E35B5110FAB28233734DA /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65D82E15D95F0F02C7DEBB89 /* Models.swift */; };
+		99FC8D9D186C4023A7A4BF8A /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3183FF7A87812246CA40A3A /* SettingsView.swift */; };
+		A783FA13151FA794B7D8B9A9 /* API.swift in Sources */ = {isa = PBXBuildFile; fileRef = 175018EE491C21E12825002F /* API.swift */; };
+		B159C5E37BADD393BDB18721 /* ListViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7804310AAFC52D80E8844D2 /* ListViews.swift */; };
+		CBAD3DD03DED508E0C70E5A4 /* montserrat-700.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 08560DA229E1CF1DE026A424 /* montserrat-700.ttf */; };
+		D7C014F60432003E52097375 /* SherpaMixApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25AC97D3410BC4B909F4FDFD /* SherpaMixApp.swift */; };
+		DD03DEE6C7A712C7BB7E7F32 /* big-shoulders-display-800.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 1D7346563F7F9D17059C592D /* big-shoulders-display-800.ttf */; };
+		EE9BB9A50047B287F15FFAFC /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 6037BE5913AC29FD58892107 /* Assets.xcassets */; };
+		F7158B2E62C20A0B406D8EFB /* PlayerViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 358CD7FE38AEDBF7DD12B56A /* PlayerViews.swift */; };
+		FB7ECEF43A60B453EFC702F3 /* Downloader.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3543B184DAFF27ACE3D0F5A /* Downloader.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		08560DA229E1CF1DE026A424 /* montserrat-700.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "montserrat-700.ttf"; sourceTree = "<group>"; };
+		175018EE491C21E12825002F /* API.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = API.swift; sourceTree = "<group>"; };
+		1D7346563F7F9D17059C592D /* big-shoulders-display-800.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "big-shoulders-display-800.ttf"; sourceTree = "<group>"; };
+		236867051D8AF507C77E2D04 /* montserrat-500.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "montserrat-500.ttf"; sourceTree = "<group>"; };
+		25AC97D3410BC4B909F4FDFD /* SherpaMixApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SherpaMixApp.swift; sourceTree = "<group>"; };
+		3329F6AFBF7E9420EDBC99CA /* Store.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Store.swift; sourceTree = "<group>"; };
+		358CD7FE38AEDBF7DD12B56A /* PlayerViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerViews.swift; sourceTree = "<group>"; };
+		39823B14EC502167619BF6E6 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		415075481D26CDCDDA7E60EB /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		6037BE5913AC29FD58892107 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		61285AC7573BC828E05079CC /* SherpaMix.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = SherpaMix.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		65D82E15D95F0F02C7DEBB89 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		92FDA1E240C174E6235BC690 /* montserrat-600.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "montserrat-600.ttf"; sourceTree = "<group>"; };
+		B3183FF7A87812246CA40A3A /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		B3543B184DAFF27ACE3D0F5A /* Downloader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Downloader.swift; sourceTree = "<group>"; };
+		D74380579E2A2B6C456A0992 /* Player.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Player.swift; sourceTree = "<group>"; };
+		D7804310AAFC52D80E8844D2 /* ListViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListViews.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		795B7FC541AAF2FC64F71E56 /* SherpaMix */ = {
+			isa = PBXGroup;
+			children = (
+				175018EE491C21E12825002F /* API.swift */,
+				6037BE5913AC29FD58892107 /* Assets.xcassets */,
+				B3543B184DAFF27ACE3D0F5A /* Downloader.swift */,
+				39823B14EC502167619BF6E6 /* Info.plist */,
+				D7804310AAFC52D80E8844D2 /* ListViews.swift */,
+				65D82E15D95F0F02C7DEBB89 /* Models.swift */,
+				D74380579E2A2B6C456A0992 /* Player.swift */,
+				358CD7FE38AEDBF7DD12B56A /* PlayerViews.swift */,
+				B3183FF7A87812246CA40A3A /* SettingsView.swift */,
+				25AC97D3410BC4B909F4FDFD /* SherpaMixApp.swift */,
+				3329F6AFBF7E9420EDBC99CA /* Store.swift */,
+				415075481D26CDCDDA7E60EB /* Theme.swift */,
+				C2FCCFD7C90585FE5E3C7AB2 /* Fonts */,
+			);
+			path = SherpaMix;
+			sourceTree = "<group>";
+		};
+		9292AC9FCCD78B5EDD0A6631 = {
+			isa = PBXGroup;
+			children = (
+				795B7FC541AAF2FC64F71E56 /* SherpaMix */,
+				EE3967BB11F76225227B197B /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		C2FCCFD7C90585FE5E3C7AB2 /* Fonts */ = {
+			isa = PBXGroup;
+			children = (
+				1D7346563F7F9D17059C592D /* big-shoulders-display-800.ttf */,
+				236867051D8AF507C77E2D04 /* montserrat-500.ttf */,
+				92FDA1E240C174E6235BC690 /* montserrat-600.ttf */,
+				08560DA229E1CF1DE026A424 /* montserrat-700.ttf */,
+			);
+			path = Fonts;
+			sourceTree = "<group>";
+		};
+		EE3967BB11F76225227B197B /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				61285AC7573BC828E05079CC /* SherpaMix.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		0EE6F715F5644709DFC707A5 /* SherpaMix */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1F19670DD5220FA398A846D0 /* Build configuration list for PBXNativeTarget "SherpaMix" */;
+			buildPhases = (
+				6919A928947C76D4C10E2BF6 /* Sources */,
+				4515E61676D30FDAB7FFF495 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SherpaMix;
+			packageProductDependencies = (
+			);
+			productName = SherpaMix;
+			productReference = 61285AC7573BC828E05079CC /* SherpaMix.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		3F3B6C1A5184454769E95722 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					0EE6F715F5644709DFC707A5 = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = CB8C50813BC1BA8B8BF07892 /* Build configuration list for PBXProject "SherpaMix" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 9292AC9FCCD78B5EDD0A6631;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = EE3967BB11F76225227B197B /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				0EE6F715F5644709DFC707A5 /* SherpaMix */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		4515E61676D30FDAB7FFF495 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EE9BB9A50047B287F15FFAFC /* Assets.xcassets in Resources */,
+				DD03DEE6C7A712C7BB7E7F32 /* big-shoulders-display-800.ttf in Resources */,
+				36B86E008EA029F220C7A790 /* montserrat-500.ttf in Resources */,
+				363ACF5C301821045E32BB2C /* montserrat-600.ttf in Resources */,
+				CBAD3DD03DED508E0C70E5A4 /* montserrat-700.ttf in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		6919A928947C76D4C10E2BF6 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A783FA13151FA794B7D8B9A9 /* API.swift in Sources */,
+				FB7ECEF43A60B453EFC702F3 /* Downloader.swift in Sources */,
+				B159C5E37BADD393BDB18721 /* ListViews.swift in Sources */,
+				594E35B5110FAB28233734DA /* Models.swift in Sources */,
+				2A8E88EF4800C79FB6185D1A /* Player.swift in Sources */,
+				F7158B2E62C20A0B406D8EFB /* PlayerViews.swift in Sources */,
+				99FC8D9D186C4023A7A4BF8A /* SettingsView.swift in Sources */,
+				D7C014F60432003E52097375 /* SherpaMixApp.swift in Sources */,
+				1D9B467BF3C06DBB5775388F /* Store.swift in Sources */,
+				083A320D3B55204BFAB89AED /* Theme.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		461AFAA3207A214821F7DB33 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		8C8DDE6FA86EF98BEF2B2067 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = SherpaMix/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.sherpalabs.mix;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		A72E2FF73AB393FCBB0C7BD0 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		B688904B654DD278860A5C74 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = SherpaMix/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.sherpalabs.mix;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		1F19670DD5220FA398A846D0 /* Build configuration list for PBXNativeTarget "SherpaMix" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B688904B654DD278860A5C74 /* Debug */,
+				8C8DDE6FA86EF98BEF2B2067 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		CB8C50813BC1BA8B8BF07892 /* Build configuration list for PBXProject "SherpaMix" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				461AFAA3207A214821F7DB33 /* Debug */,
+				A72E2FF73AB393FCBB0C7BD0 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 3F3B6C1A5184454769E95722 /* Project object */;
+}
