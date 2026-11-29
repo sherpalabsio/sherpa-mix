@@ -10,7 +10,7 @@
 
 body {
   width: 340px;
-  margin: 0;
+  margin: 8px; /* gap between the popup edge and the white frame, like SF Helper */
   padding: 16px;
   background: linear-gradient(135deg, var(--pink), var(--blue));
   color: #fff;

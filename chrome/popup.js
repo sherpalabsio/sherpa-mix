@@ -14,7 +14,7 @@ let video = null; // { url, title } when the current tab is a YouTube video
 // ---- server ----
 
 async function api(path, options = {}) {
-  const res = await fetch(settings.server.replace(/\/$/, "") + path, {
+  const res = await fetch(serverUrl() + path, {
     ...options,
     headers: {
       Authorization: `Bearer ${settings.token}`,
@@ -27,9 +27,18 @@ async function api(path, options = {}) {
   return res.json();
 }
 
+// "mix.example.com/" -> "https://mix.example.com"
+function serverUrl() {
+  const url = settings.server.trim().replace(/\/+$/, "");
+  return /^https?:\/\//.test(url) ? url : `https://${url}`;
+}
+
 function showError(err) {
   $("error").hidden = !err;
-  $("error").textContent = err ? (err.message.startsWith("Failed to fetch") ? "Can't reach the server." : err.message) : "";
+  if (!err) return;
+  $("error").textContent = err.message.startsWith("Failed to fetch")
+    ? `Can't reach the server at ${serverUrl()}. Check the address (⚙).`
+    : err.message;
 }
 
 // ---- current tab ----
@@ -52,7 +61,7 @@ async function readTab() {
     // "(3) Some talk - YouTube" -> "Some talk"
     video = { url: tab.url, title: tab.title.replace(/^\(\d+\)\s*/, "").replace(/\s*-\s*YouTube$/, "") };
   }
-  $("video").textContent = video ? video.title : "Open a YouTube video to add it.";
+  $("video").hidden = !!video;
 }
 
 // ---- folders ----
@@ -171,7 +180,7 @@ $("gear").onclick = () => showSettings($("settings").hidden);
 
 $("settings").onsubmit = async (e) => {
   e.preventDefault();
-  settings = { server: $("server").value.trim(), token: $("token").value };
+  settings = { server: $("server").value.trim(), token: $("token").value.trim() };
   await chrome.storage.local.set(settings);
   showSettings(false);
   start();
