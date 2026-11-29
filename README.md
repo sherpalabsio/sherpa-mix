@@ -19,3 +19,29 @@ Listen to YouTube videos as audio, offline, on iPhone. YouTube only for now.
 - Server runs at home (home internet: YouTube blocks cloud servers more often).
 - One download at a time, so other apps on the same box aren't slowed down.
 - Marking videos as watched on YouTube: dropped, no clean way to do it.
+
+## Chrome extension (design)
+
+One icon in the toolbar. Clicking it opens a small panel:
+
+```
+┌─ Sherpa Mix ─────────────────────── ⚙ ┐
+│ Add this video to:                    │
+│ [Tech] [Product] [Trading] [+ new]    │
+├───────────────────────────────────────┤
+│ 2 on phone · 1 on server · 1 waiting  │
+│                                       │
+│ 📱 How Git works            Tech      │
+│ 📱 Pricing talk             Product   │
+│ ☁️ Market open recap        Trading   │
+│ ↓  Rust in 100 seconds      Tech  40% │
+│ ✗  Some live stream    Trading  retry │
+└───────────────────────────────────────┘
+```
+
+- Top: folders. Click one to add the video in the current tab. Greyed out when not on a video.
+- Bottom: progress of the to-do list, so you know it's all on the phone before leaving.
+- Steps: waiting → downloading (%) → ☁️ on the server (halfway) → 📱 on the phone (done).
+  ✗ failed, with retry.
+- The phone tells the server when it has saved a file; that's what turns ☁️ into 📱.
+- ⚙: server address and password, entered once.
