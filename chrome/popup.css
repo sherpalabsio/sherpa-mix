@@ -262,8 +262,3 @@ label input {
   cursor: default;
 }
 
-.hint {
-  margin-top: 8px;
-  font-size: 11px;
-  opacity: 0.85;
-}
