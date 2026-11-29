@@ -8,45 +8,60 @@
 <body>
   <div class="header">
     <h1 class="title">Sherpa Mix</h1>
-    <button id="gear" class="icon-button" title="Settings">⚙</button>
+    <button id="gear" class="icon-button" title="Settings" aria-label="Settings">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>
+      </svg>
+    </button>
   </div>
+  <svg class="ridge" viewBox="0 0 375 46" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="ridge" x1="0" x2="1" y1="0" y2="0">
+        <stop offset="0" stop-color="#111" stop-opacity="0.08"/>
+        <stop offset="0.55" stop-color="#111" stop-opacity="0.45"/>
+        <stop offset="1" stop-color="#111"/>
+      </linearGradient>
+    </defs>
+    <path fill="url(#ridge)" d="M0 46 L3 36 L7 40 L10 29 L12 42 L15 29 L18 44 L22 37 L25 43 L29 23 L33 43 L36 27 L39 38 L43 31 L48 38 L50 22 L53 42 L56 35 L59 42 L64 34 L69 41 L73 30 L78 41 L80 36 L83 43 L87 29 L92 42 L96 28 L101 42 L105 23 L110 43 L115 26 L119 39 L123 30 L128 38 L131 27 L134 39 L137 26 L140 44 L144 19 L149 41 L154 29 L159 40 L163 23 L168 41 L173 14 L178 41 L182 34 L187 40 L191 12 L195 39 L199 26 L202 40 L205 24 L207 43 L210 33 L213 39 L216 29 L219 42 L224 33 L229 41 L233 13 L237 39 L242 27 L248 42 L251 12 L255 38 L258 29 L261 43 L264 21 L267 40 L270 34 L274 41 L277 19 L281 38 L285 20 L290 40 L294 32 L299 39 L304 9 L309 39 L312 22 L316 43 L320 31 L325 44 L328 28 L331 42 L334 33 L336 43 L339 22 L342 44 L347 15 L352 43 L355 22 L359 42 L362 7 L364 38 L368 18 L372 43 L375 22 L375 46 Z"/>
+  </svg>
 
-  <div id="main">
-    <h2 class="section-title">Add to</h2>
-    <div id="video" class="video">Open a YouTube video to add it.</div>
-    <div id="folders" class="folders"></div>
-    <div id="added" class="note"></div>
+  <div class="content">
+    <div id="main">
+      <h2 class="section-title">Add to</h2>
+      <div id="video" class="empty">Open a YouTube video to add it.</div>
+      <div id="folders" class="folders"></div>
 
-    <h2 class="section-title">Queue</h2>
-    <div id="queue" class="queue"></div>
+      <h2 class="section-title">Queue</h2>
+      <div id="queue" class="queue"></div>
+    </div>
+
+    <div id="settings-view" hidden>
+      <div id="folder-admin">
+        <h2 class="section-title">Folders</h2>
+        <div id="folder-list" class="folder-list"></div>
+        <form id="create-folder" class="new-folder">
+          <input id="create-folder-name" placeholder="New folder" maxlength="40">
+          <button type="submit" class="block">Add</button>
+        </form>
+      </div>
+
+      <form id="settings">
+        <h2 class="section-title">Server</h2>
+        <label>Address <input id="server" placeholder="https://mix.example.com" required></label>
+        <label>Password <input id="token" type="password" required></label>
+        <button type="submit" class="block filled wide">Save</button>
+      </form>
+    </div>
+
+    <div id="error" class="error" hidden></div>
   </div>
-
-  <div id="settings-view" hidden>
-  <div id="folder-admin">
-    <h2 class="section-title">Folders</h2>
-    <div id="folder-list" class="folder-list"></div>
-    <form id="create-folder" class="new-folder">
-      <input id="create-folder-name" placeholder="New folder" maxlength="40">
-      <button type="submit" class="chip">+ Add</button>
-    </form>
-  </div>
-
-  <form id="settings">
-    <h2 class="section-title">Server</h2>
-    <label>Address <input id="server" placeholder="https://mix.example.com" required></label>
-    <label>Password <input id="token" type="password" required></label>
-    <button type="submit" class="chip wide">Save</button>
-  </form>
-  </div>
-
-  <div id="error" class="error" hidden></div>
 
   <div id="confirm" class="overlay" hidden>
     <div class="dialog">
       <div id="confirm-text" class="dialog-text"></div>
       <div class="dialog-buttons">
-        <button id="confirm-no" class="chip">Cancel</button>
-        <button id="confirm-yes" class="chip danger">Delete</button>
+        <button id="confirm-no" class="block">Cancel</button>
+        <button id="confirm-yes" class="block filled">Delete</button>
       </div>
     </div>
   </div>

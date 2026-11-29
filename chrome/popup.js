@@ -1,11 +1,16 @@
 const $ = (id) => document.getElementById(id);
 
+const svg = (body, width = 2.4) =>
+  `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="${width}"
+    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+
+// Round status marks, as on the phone.
 const STAGES = {
-  waiting: { icon: "⏳", label: "waiting" },
-  downloading: { icon: "↓", label: "downloading" },
-  failed: { icon: "✗", label: "failed" },
-  on_server: { icon: "☁️", label: "on server" },
-  on_phone: { icon: "📱", label: "on phone" },
+  waiting: { label: "waiting", mark: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>') },
+  downloading: { label: "downloading on the server" },
+  failed: { label: "failed", mark: "!" },
+  on_server: { label: "on the server", mark: svg('<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>') },
+  on_phone: { label: "on the phone", mark: svg('<path d="M20 6 9 17l-5-5"/>', 3.4) },
 };
 
 let settings = {};
@@ -76,7 +81,7 @@ async function loadFolders() {
 
 function folderButton(name) {
   const b = document.createElement("button");
-  b.className = "chip";
+  b.className = "block";
   b.textContent = name;
   b.disabled = !video;
   b.onclick = () => addTo(name);
@@ -86,12 +91,10 @@ function folderButton(name) {
 async function addTo(folder) {
   showError(null);
   try {
-    const item = await api("/items", {
+    await api("/items", {
       method: "POST",
       body: JSON.stringify({ url: video.url, folder, title: video.title }),
     });
-    $("added").textContent =
-      item.folder === folder ? `✓ Added to ${folder}` : `Already in ${item.folder}`;
     await Promise.all([loadFolders(), loadQueue()]);
   } catch (err) {
     showError(err);
@@ -118,8 +121,10 @@ function queueRow(item) {
   row.title = item.error || item.title || item.url;
 
   const stage = document.createElement("span");
-  stage.className = "stage";
-  stage.textContent = STAGES[item.stage].icon;
+  stage.className = `badge ${item.stage}`;
+  stage.title = STAGES[item.stage].label;
+  if (item.stage === "downloading") stage.textContent = item.progress != null ? `${item.progress}%` : "…";
+  else stage.innerHTML = STAGES[item.stage].mark;
 
   const name = document.createElement("span");
   name.className = "name";
@@ -131,7 +136,6 @@ function queueRow(item) {
 
   const extra = document.createElement("span");
   extra.className = "extra";
-  if (item.stage === "downloading" && item.progress != null) extra.textContent = `${item.progress}%`;
   if (item.stage === "failed") {
     const retry = document.createElement("button");
     retry.textContent = "retry";
