@@ -20,32 +20,37 @@ Listen to YouTube videos as audio, offline, on iPhone. YouTube only for now.
 - Server runs at home (home internet: YouTube blocks cloud servers more often).
 - One download at a time, so other apps on the same box aren't slowed down.
 - Marking videos as watched on YouTube: dropped, no clean way to do it.
+- The phone can't pick up new videos while the app is closed, apart from when iOS wakes it
+  (background refresh, iOS decides when). Waking it from the server needs push notifications,
+  which need the paid Apple account. A Shortcuts automation was tried and dropped: opening
+  the app is simpler.
 
 ## Chrome extension (design)
 
 One icon in the toolbar. Clicking it opens a small panel:
 
 ```
-┌─ Sherpa Mix ─────────────────────── ⚙ ┐
-│ Add this video to:                    │
-│ [Tech] [Product] [Trading] [+ new]    │
-├───────────────────────────────────────┤
-│ 2 on phone · 1 on server · 1 waiting  │
-│                                       │
-│ 📱 How Git works            Tech      │
-│ 📱 Pricing talk             Product   │
-│ ☁️ Market open recap        Trading   │
-│ ↓  Rust in 100 seconds      Tech  40% │
-│ ✗  Some live stream    Trading  retry │
+┌───────────────────────────────────────┐
+│ SHERPA MIX                         ⚙  │
+│ ▲▲▲▲ pine ridge ▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲  │
+│ ADD TO                                │
+│ [ALL] [PRODUCT] [TECH] [TRADING]      │
+│ QUEUE                                 │
+│ (40%) Rust in 100 seconds        TECH │
+│ (!)   Some live stream [RETRY] TRADING│
+│ (☁)   Market open recap       TRADING │
+│ (✓)   How Git works              TECH │
 └───────────────────────────────────────┘
 ```
 
-- Top: folders. Click one to add the video in the current tab. Greyed out when not on a video.
-- Bottom: progress of the to-do list, so you know it's all on the phone before leaving.
-- Steps: waiting → downloading (%) → ☁️ on the server (halfway) → 📱 on the phone (done).
-  ✗ failed, with retry.
-- The phone tells the server when it has saved a file; that's what turns ☁️ into 📱.
-- ⚙: server address and password, entered once.
+- Same look as the iPhone app (v3): white and black, condensed title, spaced capitals.
+- Top: folders, A to Z. Click one to add the video in the current tab. Greyed out when not on a video.
+- Bottom: everything still on its way to the phone, then the last 5 that made it.
+  Newest added first within each group.
+- Marks: clock waiting → % downloading → cloud on the server → black check on the phone.
+  ! failed, with retry.
+- The phone tells the server when it has saved a file; that's what turns the cloud into the check.
+- ⚙: folders (create, rename, delete with their videos) and the server address and password.
 
 Install: `chrome://extensions` → Developer mode → Load unpacked → pick the `chrome/` folder.
 
