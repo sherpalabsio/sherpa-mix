@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+.envrc
+*.sqlite3
+media/
+.DS_Store
+xcuserdata/
+DerivedData/
+data/

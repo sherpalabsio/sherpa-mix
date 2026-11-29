@@ -1,0 +1,83 @@
+"""Background downloader. One video at a time, so other apps on the box stay fast."""
+import logging
+import threading
+from pathlib import Path
+
+import yt_dlp
+
+from . import db
+
+log = logging.getLogger(__name__)
+_wake = threading.Event()
+
+
+def wake() -> None:
+    _wake.set()
+
+
+def fetch(url: str, youtube_id: str, out_dir: Path) -> dict:
+    """Download the audio as m4a (plays natively on iPhone). Returns the video's details."""
+    opts = {
+        "format": "bestaudio[ext=m4a]/bestaudio",
+        "outtmpl": str(out_dir / f"{youtube_id}.%(ext)s"),
+        "noplaylist": True,
+        "quiet": True,
+        "no_warnings": True,
+        "postprocessors": [{"key": "FFmpegExtractAudio", "preferredcodec": "m4a"}],
+    }
+    with yt_dlp.YoutubeDL(opts) as ydl:
+        info = ydl.extract_info(url, download=True)
+    upload_date = info.get("upload_date")  # "YYYYMMDD"
+    return {
+        "title": info.get("title"),
+        "channel": info.get("channel") or info.get("uploader"),
+        "published_on": f"{upload_date[:4]}-{upload_date[4:6]}-{upload_date[6:]}"
+        if upload_date
+        else None,
+        "duration_seconds": info.get("duration"),
+        "file_name": Path(info["requested_downloads"][0]["filepath"]).name,
+    }
+
+
+def process_one(fetch=fetch) -> bool:
+    """Download the oldest queued item. Returns False when nothing is queued."""
+    with db.session() as conn:
+        item = conn.execute(
+            "select id, url, youtube_id from items where status = 'queued' order by id limit 1"
+        ).fetchone()
+        if not item:
+            return False
+        conn.execute("update items set status = 'downloading', error = null where id = ?", (item["id"],))
+
+    try:
+        meta = fetch(item["url"], item["youtube_id"], db.audio_dir())
+    except Exception as e:
+        log.exception("download failed for item %s", item["id"])
+        with db.session() as conn:
+            conn.execute(
+                "update items set status = 'failed', error = ? where id = ?", (str(e)[:500], item["id"])
+            )
+        return True
+
+    with db.session() as conn:
+        conn.execute(
+            """update items set status = 'ready', title = :title, channel = :channel,
+               published_on = :published_on, duration_seconds = :duration_seconds,
+               file_name = :file_name where id = :id""",
+            {**meta, "id": item["id"]},
+        )
+    return True
+
+
+def _run_forever() -> None:
+    while True:
+        if not process_one():
+            _wake.wait(timeout=60)
+            _wake.clear()
+
+
+def start() -> None:
+    # A download cut off by a restart starts over.
+    with db.session() as conn:
+        conn.execute("update items set status = 'queued' where status = 'downloading'")
+    threading.Thread(target=_run_forever, name="downloader", daemon=True).start()
