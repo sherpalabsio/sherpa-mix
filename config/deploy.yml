@@ -1,0 +1,37 @@
+# Deployed with Kamal to a home server, next to other apps sharing the same kamal-proxy.
+# Addresses come from the private .envrc (not in git): SHERPA_MIX_SERVER, SHERPA_MIX_DOMAIN, SHERPA_MIX_SSH_KEY.
+service: sherpa_mix
+image: sherpa_mix
+
+servers:
+  web:
+    hosts:
+      - <%= ENV.fetch("SHERPA_MIX_SERVER") %>
+    options:
+      cpus: 2 # leave room for the other apps on the box
+
+proxy:
+  ssl: true
+  host: <%= ENV.fetch("SHERPA_MIX_DOMAIN") %>
+  app_port: 8000
+  healthcheck:
+    path: /health
+
+# Built on the server itself and pushed to a registry that only listens on its localhost.
+registry:
+  server: localhost:5555
+builder:
+  arch: amd64
+  remote: ssh://deploy@<%= ENV.fetch("SHERPA_MIX_SERVER") %>
+
+ssh:
+  user: deploy
+  keys:
+    - <%= ENV.fetch("SHERPA_MIX_SSH_KEY") %>
+
+env:
+  secret:
+    - SHERPA_MIX_TOKEN
+
+volumes:
+  - "sherpa_mix_data:/data"

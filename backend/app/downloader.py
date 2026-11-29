@@ -25,6 +25,8 @@ def fetch(url: str, youtube_id: str, out_dir: Path, on_progress=lambda pct: None
         "noplaylist": True,
         "quiet": True,
         "no_warnings": True,
+        # YouTube hides some audio behind a puzzle; this lets yt-dlp fetch the solver (runs on deno).
+        "remote_components": ["ejs:github"],
         "postprocessors": [{"key": "FFmpegExtractAudio", "preferredcodec": "m4a"}],
         "progress_hooks": [lambda d: _report(d, on_progress)],
     }

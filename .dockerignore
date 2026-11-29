@@ -1,0 +1,7 @@
+.git
+backend/.venv
+backend/tests
+backend/data
+chrome
+iphone
+**/__pycache__
