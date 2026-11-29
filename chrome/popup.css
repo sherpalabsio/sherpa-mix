@@ -226,6 +226,10 @@ label input {
   gap: 6px;
 }
 
+.folder-row {
+  gap: 2px;
+}
+
 .folder-row.dragging {
   opacity: 0.5;
 }
