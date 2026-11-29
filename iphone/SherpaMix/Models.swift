@@ -13,6 +13,9 @@ struct Item: Codable, Identifiable, Equatable {
     var progress: Int?
     var onPhoneAt: String?
     var listenedAt: String?
+    var pinnedAt: String?
+
+    var pinned: Bool { pinnedAt != nil }
 
     var displayTitle: String { title ?? youtubeId }
     var thumbURL: URL { URL(string: "https://i.ytimg.com/vi/\(youtubeId)/mqdefault.jpg")! }

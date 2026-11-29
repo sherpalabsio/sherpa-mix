@@ -183,6 +183,20 @@ def item_back_to_todo(item_id: int) -> dict:
         return get_item(conn, item_id)
 
 
+@api.post("/items/{item_id}/pin")
+def pin_item(item_id: int) -> dict:
+    with db.session() as conn:
+        conn.execute("update items set pinned_at = coalesce(pinned_at, datetime('now')) where id = ?", (item_id,))
+        return get_item(conn, item_id)
+
+
+@api.post("/items/{item_id}/unpin")
+def unpin_item(item_id: int) -> dict:
+    with db.session() as conn:
+        conn.execute("update items set pinned_at = null where id = ?", (item_id,))
+        return get_item(conn, item_id)
+
+
 @api.delete("/items/{item_id}", status_code=204)
 def delete_item(item_id: int) -> None:
     """Deletes the video, its notes and its audio file."""

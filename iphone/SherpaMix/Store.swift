@@ -38,16 +38,20 @@ final class Store: ObservableObject {
 
     // MARK: what the screens read
 
-    /// To listen: oldest published first.
+    /// To listen: pinned first, then oldest published first.
     func todo(in folder: String) -> [Item] {
-        todo.filter { $0.folder == folder }.sorted {
+        pinnedFirst(todo.filter { $0.folder == folder }.sorted {
             ($0.publishedOn ?? "9999", $0.id) < ($1.publishedOn ?? "9999", $1.id)
-        }
+        })
     }
 
-    /// Listened: most recently listened first.
+    /// Listened: pinned first, then most recently listened first.
     func listened(in folder: String) -> [Item] {
-        listened.filter { $0.folder == folder }.sorted { ($0.listenedAt ?? "") > ($1.listenedAt ?? "") }
+        pinnedFirst(listened.filter { $0.folder == folder }.sorted { ($0.listenedAt ?? "") > ($1.listenedAt ?? "") })
+    }
+
+    private func pinnedFirst(_ items: [Item]) -> [Item] {
+        items.filter(\.pinned) + items.filter { !$0.pinned }
     }
 
     func state(_ item: Item) -> RowState {
@@ -195,6 +199,13 @@ final class Store: ObservableObject {
         Positions.clear(item.id)
         try? FileManager.default.removeItem(at: Files.audio(item.id))
         queue("/items/\(item.id)", method: "DELETE")
+    }
+
+    func setPinned(_ item: Item, _ pinned: Bool) {
+        var changed = item
+        changed.pinnedAt = pinned ? Fmt.nowServer() : nil
+        replace(changed)
+        queue("/items/\(item.id)/\(pinned ? "pin" : "unpin")")
     }
 
     func move(_ item: Item, to folder: String) {

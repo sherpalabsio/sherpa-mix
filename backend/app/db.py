@@ -27,7 +27,8 @@ create table if not exists items (
   file_name text,
   added_at text not null default (datetime('now')),
   on_phone_at text,
-  listened_at text
+  listened_at text,
+  pinned_at text
 );
 
 create table if not exists notes (
@@ -52,7 +53,9 @@ def init() -> None:
     audio_dir().mkdir(parents=True, exist_ok=True)
     with session() as conn:
         conn.executescript(SCHEMA)
-
+        columns = [r["name"] for r in conn.execute("pragma table_info(items)")]
+        if "pinned_at" not in columns:
+            conn.execute("alter table items add column pinned_at text")
 
 
 @contextmanager

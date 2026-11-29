@@ -38,3 +38,18 @@ def test_move_to_folder(client):
     assert moved["folder"] == "Product"
     assert client.post(f"/items/{item['id']}/move", json={"folder": "Nope"}, headers=AUTH).status_code == 404
     assert client.post("/items/999/listened", headers=AUTH).status_code == 404
+
+
+def test_pin_and_unpin(client):
+    item = add(client)
+    assert item["pinned_at"] is None
+    assert client.post(f"/items/{item['id']}/pin", headers=AUTH).json()["pinned_at"]
+    assert client.post(f"/items/{item['id']}/unpin", headers=AUTH).json()["pinned_at"] is None
+    assert client.post("/items/999/pin", headers=AUTH).status_code == 404
+
+
+def test_old_database_gets_the_pin_column(client):
+    with db.session() as conn:
+        conn.execute("alter table items drop column pinned_at")
+    db.init()
+    assert add(client)["pinned_at"] is None

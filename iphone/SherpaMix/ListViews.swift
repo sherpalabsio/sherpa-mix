@@ -33,10 +33,15 @@ struct ItemRow: View {
                     .font(Theme.text(13, .semibold))
                     .foregroundStyle(listened ? Theme.soft : Theme.ink)
                     .lineLimit(1)
-                Text(listened ? "Listened \(Fmt.day(item.listenedAt) ?? "")" : item.meta)
-                    .font(Theme.text(12))
-                    .foregroundStyle(Theme.soft)
-                    .lineLimit(1)
+                HStack(spacing: 5) {
+                    if item.pinned {
+                        Image(systemName: "pin.fill").font(.system(size: 9)).foregroundStyle(Theme.ink)
+                    }
+                    Text(listened ? "Listened \(Fmt.day(item.listenedAt) ?? "")" : item.meta)
+                        .font(Theme.text(12))
+                        .foregroundStyle(Theme.soft)
+                        .lineLimit(1)
+                }
                 if !listened, let total = item.durationSeconds, total > 0, Positions.get(item.id) > 0 {
                     ProgressLine(fraction: Positions.get(item.id) / Double(total), height: 3)
                         .padding(.top, 2)
@@ -133,7 +138,14 @@ struct ListScreen: View {
             List {
                 ForEach(items) { item in
                     ItemRow(item: item, listened: listened)
+                        .padding(.bottom, item.id == lastPinned(items) ? 18 : 0)
                         .onTapGesture { tap(item) }
+                        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                            Button { store.setPinned(item, !item.pinned) } label: {
+                                Label(item.pinned ? "Unpin" : "Pin", systemImage: item.pinned ? "pin.slash" : "pin")
+                            }
+                            .tint(Theme.ink)
+                        }
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             Button(role: .destructive) {
                                 player.stop(ifPlaying: item.id)
@@ -157,6 +169,12 @@ struct ListScreen: View {
             .scrollContentBackground(.hidden)
             .refreshable { await store.sync() }
         }
+    }
+
+    /// The pinned section ends with a gap, when there are unpinned videos below it.
+    private func lastPinned(_ items: [Item]) -> Int? {
+        guard items.contains(where: { !$0.pinned }) else { return nil }
+        return items.last(where: \.pinned)?.id
     }
 
     /// The saved folder, or the first one when it's gone.
