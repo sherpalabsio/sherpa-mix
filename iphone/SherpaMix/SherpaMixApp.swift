@@ -69,6 +69,12 @@ struct RootView: View {
         .preferredColorScheme(.light)
         .sheet(isPresented: $showPlayer) { PlayerView() }
         .onReceive(poll) { _ in Task { await store.sync() } }
+        // A video deleted on the server (say, with its folder) leaves the player too.
+        .onReceive(store.$todo.combineLatest(store.$listened)) { todo, listened in
+            guard let id = player.current?.id, !(todo + listened).contains(where: { $0.id == id }) else { return }
+            player.stop(ifPlaying: id)
+            showPlayer = false
+        }
         #if DEBUG
         .task {
             // Screenshot helper: `-demo player` opens the first video in the player.
