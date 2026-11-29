@@ -89,7 +89,7 @@ struct PlayerView: View {
                 .frame(maxWidth: .infinity)
 
                 Button { noteAt = Int(player.time) } label: {
-                    Label("Note at \(Fmt.clock(player.time))", systemImage: "pencil")
+                    Label("Note", systemImage: "pencil")
                 }
                 .buttonStyle(BlockButtonStyle(filled: false))
                 .padding(.horizontal, 20)
