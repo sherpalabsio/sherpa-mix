@@ -43,7 +43,10 @@ struct ItemRow: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Badge(state: listened ? nil : store.state(item))
+            // On the phone is the normal case, so it gets no mark.
+            if listened || store.state(item) != .onPhone {
+                Badge(state: listened ? nil : store.state(item))
+            }
         }
         .padding(.vertical, 8)
         .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }

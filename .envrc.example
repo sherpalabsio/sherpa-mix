@@ -9,3 +9,12 @@ export SHERPA_MIX_SERVER=
 export SHERPA_MIX_DOMAIN=
 # Private key of the deploy user, e.g. ~/.ssh/deploy
 export SHERPA_MIX_SSH_KEY=
+
+# Reinstall the iPhone app on the plugged-in phone (free signing runs out after 7 days)
+phone_reinstall() {
+  xcodebuild -project iphone/SherpaMix.xcodeproj -scheme SherpaMix -destination 'generic/platform=iOS' \
+    -derivedDataPath /tmp/sherpamix-build -allowProvisioningUpdates -quiet build &&
+  xcrun devicectl device install app \
+    --device "$(xcrun devicectl list devices | awk '/available \(paired\)/{print $3; exit}')" \
+    /tmp/sherpamix-build/Build/Products/Debug-iphoneos/SherpaMix.app
+}
