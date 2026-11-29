@@ -268,3 +268,40 @@ label input {
 .row button.delete:hover:not(:disabled) {
   color: var(--blue);
 }
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(20, 10, 50, 0.55);
+}
+
+.dialog {
+  width: 100%;
+  padding: 16px;
+  background: linear-gradient(135deg, var(--pink), var(--blue));
+  border: 2px solid #fff;
+  border-radius: 4px;
+  box-shadow: 0 0 20px rgba(255, 107, 159, 0.5);
+}
+
+.dialog-text {
+  margin-bottom: 14px;
+  font-size: 13px;
+  font-weight: bold;
+  line-height: 1.4;
+}
+
+.dialog-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.chip.danger {
+  background: #fff;
+  color: #d6336c;
+}

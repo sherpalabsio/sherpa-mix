@@ -77,12 +77,14 @@ def process_one(fetch=fetch) -> bool:
         progress.pop(item["id"], None)
 
     with db.session() as conn:
-        conn.execute(
+        updated = conn.execute(
             """update items set status = 'ready', title = :title, channel = :channel,
                published_on = :published_on, duration_seconds = :duration_seconds,
                file_name = :file_name where id = :id""",
             {**meta, "id": item["id"]},
-        )
+        ).rowcount
+    if not updated:  # deleted (with its folder) while downloading: drop the file too
+        (db.audio_dir() / meta["file_name"]).unlink(missing_ok=True)
     return True
 
 

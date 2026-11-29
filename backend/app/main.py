@@ -238,12 +238,16 @@ def rename_folder(folder_id: int, body: FolderName) -> list[dict]:
 
 @api.delete("/folders/{folder_id}")
 def delete_folder(folder_id: int) -> list[dict]:
-    """Only empty folders can go, so no item is ever left without one."""
+    """Deletes the folder with all its videos, audio files included."""
     with db.session() as conn:
         _folder_exists(conn, folder_id)
-        if conn.execute("select 1 from items where folder_id = ?", (folder_id,)).fetchone():
-            raise HTTPException(409, "folder is not empty")
+        files = [r["file_name"] for r in conn.execute(
+            "select file_name from items where folder_id = ? and file_name is not null", (folder_id,)
+        )]
+        conn.execute("delete from items where folder_id = ?", (folder_id,))
         conn.execute("delete from folders where id = ?", (folder_id,))
+        for name in files:
+            (db.audio_dir() / name).unlink(missing_ok=True)
         return _folders(conn)
 
 

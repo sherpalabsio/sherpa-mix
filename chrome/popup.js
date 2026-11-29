@@ -198,6 +198,20 @@ $("create-folder").onsubmit = async (e) => {
   if ($("error").hidden) $("create-folder-name").value = "";
 };
 
+// In-panel yes/no dialog. Resolves true on Delete, false on Cancel.
+function confirmDialog(text) {
+  $("confirm-text").textContent = text;
+  $("confirm").hidden = false;
+  return new Promise((resolve) => {
+    const close = (answer) => {
+      $("confirm").hidden = true;
+      resolve(answer);
+    };
+    $("confirm-yes").onclick = () => close(true);
+    $("confirm-no").onclick = () => close(false);
+  });
+}
+
 // Outline trash can (Lucide "trash-2"), drawn in the text colour.
 const TRASH_ICON = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor"
   stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -231,9 +245,12 @@ function folderAdminRow(folder) {
   const del = document.createElement("button");
   del.className = "delete";
   del.innerHTML = TRASH_ICON;
-  del.disabled = folder.item_count > 0;
-  del.title = del.disabled ? "Only empty folders can be deleted" : `Delete ${folder.name}`;
-  del.onclick = () => folderChange(`/folders/${folder.id}`, { method: "DELETE" });
+  del.title = `Delete ${folder.name}`;
+  del.onclick = async () => {
+    const n = folder.item_count;
+    if (n && !(await confirmDialog(`Delete "${folder.name}" and its ${n} ${n === 1 ? "video" : "videos"}? This can't be undone.`))) return;
+    folderChange(`/folders/${folder.id}`, { method: "DELETE" });
+  };
 
   row.append(name, count, del);
   return row;

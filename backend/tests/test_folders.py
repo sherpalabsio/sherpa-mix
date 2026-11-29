@@ -27,13 +27,6 @@ def names(client):
     return [f["name"] for f in folders(client)]
 
 
-def make_empty_folder(client, name):
-    """Folders are made by adding a video; to get an empty one, move the video away (via SQL)."""
-    add(client, f"{name:_<11}"[:11], name)
-    with db.session() as conn:
-        conn.execute("delete from items where folder_id = (select id from folders where name = ?)", (name,))
-
-
 def test_folders_are_in_abc_order(client):
     for name in ["Trading", "product", "Tech"]:
         add(client, f"{name:_<11}"[:11], name)
@@ -57,13 +50,37 @@ def test_rename_refuses_duplicates_and_blanks(client):
     assert client.post("/folders/999/rename", json={"name": "X"}, headers=AUTH).status_code == 404
 
 
-def test_delete_only_when_empty(client):
+def test_delete_removes_folder_with_its_videos_and_files(client):
+    from app import downloader
+    from tests.test_items import fake_fetch
+
     add(client, "jNQXAC9IVRw", "Tech")
-    make_empty_folder(client, "Old")
-    ids = {f["name"]: f["id"] for f in folders(client)}
-    assert client.delete(f"/folders/{ids['Tech']}", headers=AUTH).status_code == 409
-    assert client.delete(f"/folders/{ids['Old']}", headers=AUTH).status_code == 200
-    assert names(client) == ["Tech"]
+    add(client, "dQw4w9WgXcQ", "Product")
+    downloader.process_one(fetch=fake_fetch)
+    audio = db.audio_dir() / "jNQXAC9IVRw.m4a"
+    assert audio.exists()
+
+    tech = next(f["id"] for f in folders(client) if f["name"] == "Tech")
+    assert client.delete(f"/folders/{tech}", headers=AUTH).status_code == 200
+    assert names(client) == ["Product"]
+    assert [i["youtube_id"] for i in client.get("/items", headers=AUTH).json()] == ["dQw4w9WgXcQ"]
+    assert not audio.exists()
+
+
+def test_video_deleted_mid_download_leaves_no_file(client):
+    from app import downloader
+    from tests.test_items import fake_fetch
+
+    add(client, "jNQXAC9IVRw", "Tech")
+    tech = folders(client)[0]["id"]
+
+    def delete_while_downloading(url, youtube_id, out_dir, on_progress=None):
+        client.delete(f"/folders/{tech}", headers=AUTH)
+        return fake_fetch(url, youtube_id, out_dir)
+
+    downloader.process_one(fetch=delete_while_downloading)
+    assert not (db.audio_dir() / "jNQXAC9IVRw.m4a").exists()
+
 
 
 
