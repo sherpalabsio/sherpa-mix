@@ -164,3 +164,18 @@ def test_chrome_extension_may_call_the_server(client):
     )
     assert res.status_code == 200
     assert res.headers["access-control-allow-origin"].startswith("chrome-extension://")
+
+
+def test_progress_shows_newest_first_within_each_group(client):
+    for vid in ["vid00000001", "vid00000002", "vid00000003", "vid00000004"]:
+        add(client, f"https://youtu.be/{vid}", "Tech")
+    downloader.process_one(fetch=fake_fetch)  # item 1 on the server
+    downloader.process_one(fetch=fake_fetch)  # item 2 on the server
+    client.post("/items/2/on_phone", headers=AUTH)
+    downloader.process_one(fetch=fake_fetch)  # item 3 on the server
+    client.post("/items/3/on_phone", headers=AUTH)
+
+    items = client.get("/progress", headers=AUTH).json()["items"]
+    assert [(i["stage"], i["id"]) for i in items] == [
+        ("waiting", 4), ("on_server", 1), ("on_phone", 3), ("on_phone", 2)
+    ]

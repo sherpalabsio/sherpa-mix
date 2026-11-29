@@ -181,7 +181,9 @@ def progress() -> dict:
             for r in conn.execute(ITEM_SELECT + " where items.on_phone_at is not null order by items.on_phone_at desc, items.id desc limit 5")
         ]
     order = {"downloading": 0, "waiting": 1, "failed": 2, "on_server": 3}
-    pending = sorted((i for i in rows if i["stage"] != "on_phone"), key=lambda i: order[i["stage"]])
+    # Within each group, newest added first. Ids grow with each add.
+    pending = sorted((i for i in rows if i["stage"] != "on_phone"), key=lambda i: (order[i["stage"]], -i["id"]))
+    done.sort(key=lambda i: -i["id"])
     counts = {s: 0 for s in ("waiting", "downloading", "failed", "on_server", "on_phone")}
     for i in rows:
         counts[i["stage"]] += 1
