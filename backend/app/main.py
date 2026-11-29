@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Response
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
@@ -18,6 +19,13 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="sherpa_mix", lifespan=lifespan)
+# The Chrome extension calls the server from its own page; every call still needs the password.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origin_regex=r"chrome-extension://[a-p]{32}",
+    allow_methods=["GET", "POST"],
+    allow_headers=["Authorization", "Content-Type"],
+)
 
 
 def require_token(authorization: str = Header("")) -> None:
@@ -47,9 +55,18 @@ select items.*, folders.name as folder from items join folders on folders.id = i
 """
 
 
+def stage(item: dict) -> str:
+    """Where the item is on its way to the phone: waiting, downloading, failed, on_server, on_phone."""
+    if item["status"] == "ready":
+        return "on_phone" if item["on_phone_at"] else "on_server"
+    return "waiting" if item["status"] == "queued" else item["status"]
+
+
 def item_out(row) -> dict:
     item = dict(row)
     del item["folder_id"], item["file_name"]
+    item["stage"] = stage(item)
+    item["progress"] = downloader.progress.get(item["id"]) if item["status"] == "downloading" else None
     item["audio_url"] = f"/items/{item['id']}/audio" if item["status"] == "ready" else None
     return item
 
@@ -64,6 +81,7 @@ def get_item(conn, item_id: int) -> dict:
 class AddItem(BaseModel):
     url: str
     folder: str
+    title: str | None = None  # the browser tab's title, shown until the download fills in the real one
 
 
 @api.post("/items", status_code=201)
@@ -87,8 +105,8 @@ def add_item(body: AddItem, response: Response) -> dict:
             "select coalesce(max(position), 0) + 1 from items where list = 'todo'"
         ).fetchone()[0]
         cur = conn.execute(
-            "insert into items (youtube_id, url, folder_id, position) values (?, ?, ?, ?)",
-            (youtube_id, f"https://www.youtube.com/watch?v={youtube_id}", folder_id, position),
+            "insert into items (youtube_id, url, folder_id, position, title) values (?, ?, ?, ?, ?)",
+            (youtube_id, f"https://www.youtube.com/watch?v={youtube_id}", folder_id, position, body.title),
         )
         item = get_item(conn, cur.lastrowid)
 
@@ -126,6 +144,43 @@ def item_audio(item_id: int) -> FileResponse:
     if row["status"] != "ready":
         raise HTTPException(409, f"audio not ready, status is {row['status']}")
     return FileResponse(db.audio_dir() / row["file_name"], media_type="audio/mp4")
+
+
+@api.post("/items/{item_id}/retry")
+def retry_item(item_id: int) -> dict:
+    with db.session() as conn:
+        conn.execute("update items set status = 'queued', error = null where id = ? and status = 'failed'", (item_id,))
+        item = get_item(conn, item_id)
+    downloader.wake()
+    return item
+
+
+@api.post("/items/{item_id}/on_phone")
+def item_on_phone(item_id: int) -> dict:
+    """The phone calls this once it has saved the audio file."""
+    with db.session() as conn:
+        conn.execute(
+            "update items set on_phone_at = coalesce(on_phone_at, datetime('now')) where id = ? and status = 'ready'",
+            (item_id,),
+        )
+        return get_item(conn, item_id)
+
+
+@api.get("/progress")
+def progress() -> dict:
+    """For the Chrome panel: everything still on its way to the phone, then the last 5 that made it."""
+    with db.session() as conn:
+        rows = [item_out(r) for r in conn.execute(ITEM_SELECT + " where items.list = 'todo' order by items.position")]
+        done = [
+            item_out(r)
+            for r in conn.execute(ITEM_SELECT + " where items.on_phone_at is not null order by items.on_phone_at desc, items.id desc limit 5")
+        ]
+    order = {"downloading": 0, "waiting": 1, "failed": 2, "on_server": 3}
+    pending = sorted((i for i in rows if i["stage"] != "on_phone"), key=lambda i: order[i["stage"]])
+    counts = {s: 0 for s in ("waiting", "downloading", "failed", "on_server", "on_phone")}
+    for i in rows:
+        counts[i["stage"]] += 1
+    return {"counts": counts, "items": pending + done}
 
 
 @api.get("/folders")

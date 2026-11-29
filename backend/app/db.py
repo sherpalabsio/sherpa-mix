@@ -26,6 +26,7 @@ create table if not exists items (
   duration_seconds integer,
   file_name text,
   added_at text not null default (datetime('now')),
+  on_phone_at text,
   listened_at text
 );
 """

@@ -16,7 +16,7 @@ def client(tmp_path, monkeypatch):
     return TestClient(app)  # not used as a context manager, so no real downloader thread
 
 
-def fake_fetch(url, youtube_id, out_dir):
+def fake_fetch(url, youtube_id, out_dir, on_progress=None):
     (out_dir / f"{youtube_id}.m4a").write_bytes(b"audio")
     return {
         "title": "Me at the zoo",
@@ -79,7 +79,7 @@ def test_download_makes_audio_available(client):
 def test_failed_download_keeps_the_reason(client):
     item_id = add(client).json()["id"]
 
-    def broken(*_):
+    def broken(*_, **__):
         raise RuntimeError("Sign in to confirm you're not a bot")
 
     downloader.process_one(fetch=broken)
@@ -114,3 +114,53 @@ def test_lists_and_folders(client):
 )
 def test_parse_youtube_id(url, expected):
     assert parse_youtube_id(url) == expected
+
+
+def test_progress_lists_pending_first_then_last_five_on_phone(client):
+    ids = [f"vid{n:08d}" for n in range(8)]
+    for vid in ids:
+        add(client, f"https://youtu.be/{vid}", "Tech")
+    for _ in range(7):
+        downloader.process_one(fetch=fake_fetch)  # 7 on the server, 1 still waiting
+    for item_id in range(1, 7):
+        client.post(f"/items/{item_id}/on_phone", headers=AUTH)  # 6 on the phone
+
+    body = client.get("/progress", headers=AUTH).json()
+    assert body["counts"] == {"waiting": 1, "downloading": 0, "failed": 0, "on_server": 1, "on_phone": 6}
+    assert [i["stage"] for i in body["items"]] == ["waiting", "on_server"] + ["on_phone"] * 5
+    assert [i["id"] for i in body["items"]][2:] == [6, 5, 4, 3, 2]
+
+
+def test_retry_puts_failed_item_back_in_line(client):
+    item_id = add(client).json()["id"]
+
+    def broken(*_, **__):
+        raise RuntimeError("boom")
+
+    downloader.process_one(fetch=broken)
+    assert client.post(f"/items/{item_id}/retry", headers=AUTH).json()["stage"] == "waiting"
+
+
+def test_tab_title_shows_until_download_finishes(client):
+    item = client.post("/items", json={"url": ZOO, "folder": "Tech", "title": "Me at the zoo - YouTube"}, headers=AUTH).json()
+    assert item["title"] == "Me at the zoo - YouTube"
+    downloader.process_one(fetch=fake_fetch)
+    assert client.get(f"/items/{item['id']}", headers=AUTH).json()["title"] == "Me at the zoo"
+
+
+def test_on_phone_only_counts_for_downloaded_items(client):
+    item_id = add(client).json()["id"]
+    assert client.post(f"/items/{item_id}/on_phone", headers=AUTH).json()["stage"] == "waiting"
+
+
+def test_chrome_extension_may_call_the_server(client):
+    res = client.options(
+        "/progress",
+        headers={
+            "Origin": "chrome-extension://abcdefghijklmnopabcdefghijklmnop",
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "authorization",
+        },
+    )
+    assert res.status_code == 200
+    assert res.headers["access-control-allow-origin"].startswith("chrome-extension://")

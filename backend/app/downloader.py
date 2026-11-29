@@ -9,13 +9,15 @@ from . import db
 
 log = logging.getLogger(__name__)
 _wake = threading.Event()
+# Percent done of the item downloading right now, keyed by item id. In memory only.
+progress: dict[int, int] = {}
 
 
 def wake() -> None:
     _wake.set()
 
 
-def fetch(url: str, youtube_id: str, out_dir: Path) -> dict:
+def fetch(url: str, youtube_id: str, out_dir: Path, on_progress=lambda pct: None) -> dict:
     """Download the audio as m4a (plays natively on iPhone). Returns the video's details."""
     opts = {
         "format": "bestaudio[ext=m4a]/bestaudio",
@@ -24,6 +26,7 @@ def fetch(url: str, youtube_id: str, out_dir: Path) -> dict:
         "quiet": True,
         "no_warnings": True,
         "postprocessors": [{"key": "FFmpegExtractAudio", "preferredcodec": "m4a"}],
+        "progress_hooks": [lambda d: _report(d, on_progress)],
     }
     with yt_dlp.YoutubeDL(opts) as ydl:
         info = ydl.extract_info(url, download=True)
@@ -39,6 +42,12 @@ def fetch(url: str, youtube_id: str, out_dir: Path) -> dict:
     }
 
 
+def _report(d: dict, on_progress) -> None:
+    total = d.get("total_bytes") or d.get("total_bytes_estimate")
+    if d.get("status") == "downloading" and total:
+        on_progress(int(d.get("downloaded_bytes", 0) * 100 / total))
+
+
 def process_one(fetch=fetch) -> bool:
     """Download the oldest queued item. Returns False when nothing is queued."""
     with db.session() as conn:
@@ -49,8 +58,12 @@ def process_one(fetch=fetch) -> bool:
             return False
         conn.execute("update items set status = 'downloading', error = null where id = ?", (item["id"],))
 
+    progress[item["id"]] = 0
     try:
-        meta = fetch(item["url"], item["youtube_id"], db.audio_dir())
+        meta = fetch(
+            item["url"], item["youtube_id"], db.audio_dir(),
+            on_progress=lambda pct: progress.__setitem__(item["id"], pct),
+        )
     except Exception as e:
         log.exception("download failed for item %s", item["id"])
         with db.session() as conn:
@@ -58,6 +71,8 @@ def process_one(fetch=fetch) -> bool:
                 "update items set status = 'failed', error = ? where id = ?", (str(e)[:500], item["id"])
             )
         return True
+    finally:
+        progress.pop(item["id"], None)
 
     with db.session() as conn:
         conn.execute(

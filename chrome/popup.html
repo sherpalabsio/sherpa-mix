@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Sherpa Mix</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="header">
+    <h1 class="title">Sherpa Mix</h1>
+    <button id="gear" class="icon-button" title="Settings">⚙</button>
+  </div>
+
+  <div id="main">
+    <h2 class="section-title">Add to</h2>
+    <div id="video" class="video"></div>
+    <div id="folders" class="folders"></div>
+    <form id="new-folder" class="new-folder" hidden>
+      <input id="new-folder-name" placeholder="New folder" maxlength="40">
+      <button type="submit" class="chip">Add</button>
+    </form>
+    <div id="added" class="note"></div>
+
+    <h2 class="section-title">Queue</h2>
+    <div id="counts" class="counts"></div>
+    <div id="queue" class="queue"></div>
+  </div>
+
+  <form id="settings" hidden>
+    <h2 class="section-title">Server</h2>
+    <label>Address <input id="server" placeholder="https://mix.example.com" required></label>
+    <label>Password <input id="token" type="password" required></label>
+    <button type="submit" class="chip wide">Save</button>
+  </form>
+
+  <div id="error" class="error" hidden></div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

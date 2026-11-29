@@ -3,6 +3,7 @@
 Listen to YouTube videos as audio, offline, on iPhone. YouTube only for now.
 
 - `backend/` — the server (Python, FastAPI, SQLite). Runs on a home server.
+- `chrome/` — the Chrome extension: add the current video to a folder, see the queue.
 - `iphone/` — the iPhone app. Installed straight from Xcode, no App Store.
 
 ## User journey
@@ -45,3 +46,5 @@ One icon in the toolbar. Clicking it opens a small panel:
   ✗ failed, with retry.
 - The phone tells the server when it has saved a file; that's what turns ☁️ into 📱.
 - ⚙: server address and password, entered once.
+
+Install: `chrome://extensions` → Developer mode → Load unpacked → pick the `chrome/` folder.
