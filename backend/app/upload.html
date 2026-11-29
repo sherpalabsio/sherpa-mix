@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sherpa Mix Library</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800&family=Montserrat:wght@500;600;700&display=swap">
+<style>
+  :root { --ink: #111; --grey: #8a8a8a; --soft: #555; --line: #e2e2df; }
+  [hidden] { display: none !important; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--ink);
+    background: linear-gradient(180deg, #fff, #f1f1ef) fixed;
+    font: 500 14px "Montserrat", sans-serif;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 60px; }
+  h1 {
+    margin: 0; font: 800 64px/0.9 "Big Shoulders Display", Impact, sans-serif;
+    letter-spacing: 1px; text-transform: uppercase;
+  }
+  .ridge { display: block; width: 100%; height: 40px; margin-top: -16px; }
+  .caps { font-size: 11px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  .block {
+    border: 2px solid var(--ink); background: var(--ink); color: #fff; padding: 0 16px; height: 40px;
+    font-size: 10px; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase;
+  }
+  .block.outline { background: transparent; color: var(--ink); }
+  input[type=text], input[type=password] {
+    height: 40px; padding: 0 12px; border: 2px solid var(--ink); background: #fff; outline: none;
+  }
+  .row { display: flex; gap: 10px; align-items: center; }
+  .tabs { display: flex; gap: 28px; margin: 18px 0 20px; }
+  .tab { border: 0; background: none; padding: 0; color: var(--grey); }
+  .tab::after { content: ""; display: block; width: 26px; height: 3px; margin-top: 6px; background: var(--ink); opacity: 0; }
+  .tab.on { color: var(--ink); }
+  .tab.on::after { opacity: 1; }
+  #drop {
+    display: flex; align-items: center; justify-content: center; height: 150px;
+    border: 2px dashed var(--ink); background: #fff; color: var(--soft); cursor: pointer;
+  }
+  #drop.over { background: var(--ink); color: #fff; }
+  .uploads { margin: 14px 0 0; }
+  .up { display: grid; grid-template-columns: 1fr 120px 44px; gap: 12px; align-items: center; padding: 6px 0; font-size: 12px; }
+  .up .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--ink); }
+  .up .state { text-align: right; color: var(--soft); }
+  .up.failed .state { color: #b00; }
+  .folders { margin-top: 28px; }
+  .folder { border-top: 1px solid var(--line); }
+  .folder-head { display: flex; align-items: center; gap: 12px; min-height: 52px; cursor: pointer; }
+  .folder-head .name { flex: 1; font-weight: 700; }
+  .folder.target .folder-head .name::before { content: "●"; margin-right: 8px; font-size: 10px; vertical-align: 2px; }
+  .meta { color: var(--soft); font-size: 12px; }
+  .icon { border: 0; background: none; padding: 6px; color: var(--grey); font-size: 16px; line-height: 1; }
+  .icon:hover { color: var(--ink); }
+  .tracks { margin: 0 0 12px 18px; }
+  .track { display: flex; align-items: center; gap: 12px; min-height: 36px; border-top: 1px solid var(--line); font-size: 13px; }
+  .track .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .empty { color: var(--grey); padding: 18px 0; }
+  #error { color: #b00; margin: 10px 0 0; font-size: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Library</h1>
+  <svg class="ridge" viewBox="0 0 375 46" preserveAspectRatio="none" aria-hidden="true">
+    <defs><linearGradient id="g"><stop offset="0" stop-color="#111" stop-opacity=".08"/><stop offset=".55" stop-color="#111" stop-opacity=".45"/><stop offset="1" stop-color="#111"/></linearGradient></defs>
+    <polygon fill="url(#g)" points="0,46 3,36 7,40 10,29 12,42 15,29 18,44 22,37 25,43 29,23 33,43 36,27 39,38 43,31 48,38 50,22 53,42 56,35 59,42 64,34 69,41 73,30 78,41 80,36 83,43 87,29 92,42 96,28 101,42 105,23 110,43 115,26 119,39 123,30 128,38 131,27 134,39 137,26 140,44 144,19 149,41 154,29 159,40 163,23 168,41 173,14 178,41 182,34 187,40 191,12 195,39 199,26 202,40 205,24 207,43 210,33 213,39 216,29 219,42 224,33 229,41 233,13 237,39 242,27 248,42 251,12 255,38 258,29 261,43 264,21 267,40 270,34 274,41 277,19 281,38 285,20 290,40 294,32 299,39 304,9 309,39 312,22 316,43 320,31 325,44 328,28 331,42 334,33 336,43 339,22 342,44 347,15 352,43 355,22 359,42 362,7 364,38 368,18 372,43 375,22 375,46"/>
+  </svg>
+
+  <form id="login" class="row" hidden>
+    <input id="password" type="password" placeholder="Password" autocomplete="current-password">
+    <button class="block">Open</button>
+  </form>
+
+  <section id="app" hidden>
+    <div class="tabs">
+      <button class="tab caps" data-kind="music">Music</button>
+      <button class="tab caps" data-kind="book">Audiobooks</button>
+    </div>
+
+    <form id="new-folder" class="row">
+      <input id="folder-name" type="text" placeholder="New folder" style="flex:1">
+      <button class="block outline">Add folder</button>
+    </form>
+
+    <div id="drop" class="caps" style="margin-top:14px">Drop files or folders</div>
+    <input id="picker" type="file" multiple hidden>
+    <p id="error" hidden></p>
+    <div class="uploads" id="uploads"></div>
+
+    <div class="folders" id="folders"></div>
+  </section>
+</main>
+
+<script>
+const AUDIO = ["mp3", "m4a", "m4b", "aac", "wav", "flac", "aif", "aiff"];
+let token = "";
+try { token = localStorage.getItem("token") || ""; } catch {}
+let kind = "book";
+try { kind = localStorage.getItem("kind") || "book"; } catch {}
+let library = [];
+let target = null;      // id of the folder loose files go into
+const open = new Set(); // folders shown with their files
+
+const $ = id => document.getElementById(id);
+
+async function api(path, options = {}) {
+  const res = await fetch(path, { ...options, headers: { Authorization: `Bearer ${token}`, ...(options.headers || {}) } });
+  if (res.status === 401) { showLogin(); throw new Error("Wrong password."); }
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || `Server error ${res.status}.`);
+  return res.status === 204 ? null : res.json();
+}
+
+function showLogin() {
+  $("app").hidden = true;
+  $("login").hidden = false;
+  $("password").focus();
+}
+
+$("login").onsubmit = async e => {
+  e.preventDefault();
+  token = $("password").value.trim();
+  try { localStorage.setItem("token", token); } catch {}
+  $("login").hidden = true;
+  await start();
+};
+
+async function start() {
+  try { library = await api("/library"); } catch { return; }
+  $("app").hidden = false;
+  render();
+}
+
+function showError(message) {
+  $("error").textContent = message;
+  $("error").hidden = !message;
+}
+
+const folders = () => library.filter(f => f.kind === kind);
+
+function render() {
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", t.dataset.kind === kind));
+  if (!folders().some(f => f.id === target)) target = null;
+  const list = $("folders");
+  list.innerHTML = "";
+  if (!folders().length) {
+    list.innerHTML = `<div class="empty caps">No folders yet</div>`;
+    return;
+  }
+  for (const folder of folders()) {
+    const el = document.createElement("div");
+    el.className = "folder" + (folder.id === target ? " target" : "");
+    const seconds = folder.tracks.reduce((s, t) => s + (t.duration_seconds || 0), 0);
+    el.innerHTML = `
+      <div class="folder-head">
+        <span class="name"></span>
+        <span class="meta">${folder.tracks.length} files${seconds ? " · " + length(seconds) : ""}</span>
+        <button class="icon" title="Rename">✎</button>
+        <button class="icon" title="Delete folder">✕</button>
+      </div>`;
+    el.querySelector(".name").textContent = folder.name;
+    const [rename, remove] = el.querySelectorAll(".icon");
+    el.querySelector(".folder-head").onclick = () => {
+      target = folder.id;
+      open.has(folder.id) ? open.delete(folder.id) : open.add(folder.id);
+      render();
+    };
+    rename.onclick = async e => {
+      e.stopPropagation();
+      const name = prompt("Folder name", folder.name);
+      if (!name || name.trim() === folder.name) return;
+      try { library = await api(`/library/folders/${folder.id}/rename`, json({ name })); render(); }
+      catch (err) { showError(err.message); }
+    };
+    remove.onclick = async e => {
+      e.stopPropagation();
+      if (!confirm(`Delete ${folder.name} and its ${folder.tracks.length} files?`)) return;
+      try { library = await api(`/library/folders/${folder.id}`, { method: "DELETE" }); render(); }
+      catch (err) { showError(err.message); }
+    };
+    if (open.has(folder.id)) {
+      const tracks = document.createElement("div");
+      tracks.className = "tracks";
+      for (const track of folder.tracks) {
+        const row = document.createElement("div");
+        row.className = "track";
+        row.innerHTML = `<span class="name"></span><span class="meta">${track.duration_seconds ? length(track.duration_seconds) : ""}</span><button class="icon" title="Delete file">✕</button>`;
+        row.querySelector(".name").textContent = track.name;
+        row.querySelector(".icon").onclick = async () => {
+          try { await api(`/library/tracks/${track.id}`, { method: "DELETE" }); await reload(); }
+          catch (err) { showError(err.message); }
+        };
+        tracks.append(row);
+      }
+      el.append(tracks);
+    }
+    list.append(el);
+  }
+}
+
+function length(seconds) {
+  const m = Math.max(1, Math.round(seconds / 60));
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
+}
+
+const json = body => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+async function reload() {
+  library = await api("/library");
+  render();
+}
+
+async function makeFolder(name) {
+  const folder = await api("/library/folders", json({ kind, name }));
+  if (!library.some(f => f.id === folder.id)) library.push({ ...folder, tracks: [] });
+  return folder.id;
+}
+
+document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
+  kind = t.dataset.kind;
+  try { localStorage.setItem("kind", kind); } catch {}
+  render();
+});
+
+$("new-folder").onsubmit = async e => {
+  e.preventDefault();
+  const name = $("folder-name").value.trim();
+  if (!name) return;
+  try {
+    target = await makeFolder(name);
+    $("folder-name").value = "";
+    await reload();
+  } catch (err) { showError(err.message); }
+};
+
+// Dropping: a folder becomes a folder of the same name; loose files go into the chosen folder.
+const drop = $("drop");
+drop.onclick = () => $("picker").click();
+$("picker").onchange = () => {
+  addLoose([...$("picker").files]);
+  $("picker").value = "";
+};
+drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = async e => {
+  e.preventDefault();
+  drop.classList.remove("over");
+  const entries = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry()).filter(Boolean);
+  const loose = [];
+  for (const entry of entries) {
+    if (entry.isDirectory) {
+      const files = await readDir(entry);
+      try { queue(await makeFolder(entry.name), files); } catch (err) { showError(err.message); }
+    } else {
+      loose.push(await new Promise(r => entry.file(r)));
+    }
+  }
+  if (loose.length) addLoose(loose);
+  render();
+};
+
+async function addLoose(files) {
+  let id = target;
+  if (!id) {
+    const name = prompt("Which folder?");
+    if (!name || !name.trim()) return;
+    try { id = target = await makeFolder(name.trim()); } catch (err) { return showError(err.message); }
+    render();
+  }
+  queue(id, files);
+}
+
+/// Every file inside a dropped folder, subfolders included.
+async function readDir(dir) {
+  const files = [];
+  const reader = dir.createReader();
+  for (;;) {
+    const batch = await new Promise((ok, fail) => reader.readEntries(ok, fail));
+    if (!batch.length) break;
+    for (const entry of batch) {
+      if (entry.isDirectory) files.push(...await readDir(entry));
+      else files.push(await new Promise(r => entry.file(r)));
+    }
+  }
+  return files;
+}
+
+// One upload at a time, in order.
+const waiting = [];
+let busy = false;
+
+function queue(folderId, files) {
+  showError("");
+  files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  for (const file of files) {
+    const ext = file.name.split(".").pop().toLowerCase();
+    if (file.name.startsWith(".")) continue;
+    const row = document.createElement("div");
+    row.className = "up";
+    row.innerHTML = `<span class="name"></span><span class="bar"><i></i></span><span class="state"></span>`;
+    row.querySelector(".name").textContent = file.name;
+    $("uploads").prepend(row);
+    if (!AUDIO.includes(ext)) {
+      row.classList.add("failed");
+      row.querySelector(".state").textContent = "skip";
+      continue;
+    }
+    waiting.push({ folderId, file, row });
+  }
+  next();
+}
+
+async function next() {
+  if (busy || !waiting.length) return;
+  busy = true;
+  const { folderId, file, row } = waiting.shift();
+  const state = row.querySelector(".state");
+  try {
+    await send(folderId, file, p => {
+      row.querySelector("i").style.width = p + "%";
+      state.textContent = p + "%";
+    });
+    state.textContent = "✓";
+    setTimeout(() => row.remove(), 4000);
+  } catch (err) {
+    row.classList.add("failed");
+    state.textContent = "failed";
+    showError(`${file.name}: ${err.message}`);
+  }
+  busy = false;
+  if (!waiting.length) await reload().catch(() => {});
+  next();
+}
+
+function send(folderId, file, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `/library/folders/${folderId}/tracks?name=${encodeURIComponent(file.name)}`);
+    xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+    xhr.upload.onprogress = e => e.lengthComputable && onProgress(Math.floor(e.loaded / e.total * 100));
+    xhr.onload = () => {
+      if (xhr.status === 401) { showLogin(); return reject(new Error("Wrong password.")); }
+      if (xhr.status >= 200 && xhr.status < 300) return resolve();
+      let detail = `Server error ${xhr.status}.`;
+      try { detail = JSON.parse(xhr.responseText).detail || detail; } catch {}
+      reject(new Error(detail));
+    };
+    xhr.onerror = () => reject(new Error("Can't reach the server."));
+    xhr.send(file);
+  });
+}
+
+token ? start() : showLogin();
+</script>
+</body>
+</html>

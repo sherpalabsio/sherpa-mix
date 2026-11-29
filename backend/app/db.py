@@ -31,6 +31,27 @@ create table if not exists items (
   pinned_at text
 );
 
+-- Music and audiobooks, uploaded by hand. A folder is an album or playlist, or one book.
+-- Ids never come back after a delete, so the phone can't mix up an old file with a new one.
+create table if not exists lib_folders (
+  id integer primary key autoincrement,
+  kind text not null check (kind in ('music', 'book')),
+  name text not null,
+  unique (kind, name)
+);
+
+create table if not exists tracks (
+  id integer primary key autoincrement,
+  folder_id integer not null references lib_folders(id) on delete cascade,
+  name text not null,
+  original_name text not null,
+  file_name text,
+  size_bytes integer,
+  duration_seconds integer,
+  added_at text not null default (datetime('now')),
+  unique (folder_id, original_name)
+);
+
 create table if not exists notes (
   id text primary key,
   item_id integer not null references items(id) on delete cascade,
@@ -49,8 +70,13 @@ def audio_dir() -> Path:
     return data_dir() / "audio"
 
 
+def library_dir() -> Path:
+    return data_dir() / "library"
+
+
 def init() -> None:
     audio_dir().mkdir(parents=True, exist_ok=True)
+    library_dir().mkdir(parents=True, exist_ok=True)
     with session() as conn:
         conn.executescript(SCHEMA)
         columns = [r["name"] for r in conn.execute("pragma table_info(items)")]

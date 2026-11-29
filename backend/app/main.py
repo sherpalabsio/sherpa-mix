@@ -1,14 +1,15 @@
 import os
 import re
 from contextlib import asynccontextmanager
+from pathlib import Path
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel
 
-from . import db, downloader
+from . import db, downloader, library
 
 
 @asynccontextmanager
@@ -368,9 +369,19 @@ def delete_note(note_id: str) -> None:
         conn.execute("delete from notes where id = ?", (note_id,))
 
 
+UPLOAD_PAGE = Path(__file__).parent / "upload.html"
+
+
+@app.get("/upload", include_in_schema=False)
+def upload_page() -> HTMLResponse:
+    """The web page for adding music and audiobooks. It asks for the password itself."""
+    return HTMLResponse(UPLOAD_PAGE.read_text())
+
+
 @app.get("/health")
 def health() -> dict:
     return {"ok": True}
 
 
+api.include_router(library.router)
 app.include_router(api)
