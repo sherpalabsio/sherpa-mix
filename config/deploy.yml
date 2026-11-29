@@ -1,5 +1,5 @@
 # Deployed with Kamal to a home server, next to other apps sharing the same kamal-proxy.
-# Addresses come from the private .envrc (not in git): SHERPA_MIX_SERVER, SHERPA_MIX_DOMAIN, SHERPA_MIX_SSH_KEY.
+# Addresses come from the private .envrc (not in git, see .envrc.example).
 service: sherpa_mix
 image: sherpa_mix
 

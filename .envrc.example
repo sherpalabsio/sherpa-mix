@@ -1,0 +1,10 @@
+# Copy to .envrc and fill in. .envrc is git-ignored.
+
+# API token the Chrome extension and iPhone app send with every request.
+# Make one with: python3 -c 'import secrets; print(secrets.token_urlsafe(32))'
+export SHERPA_MIX_TOKEN=
+
+# Deploy (Kamal)
+export SHERPA_MIX_SERVER=        # SSH host of the home server, e.g. myhome.ddns.net
+export SHERPA_MIX_DOMAIN=        # public address of the app, e.g. mix.example.com
+export SHERPA_MIX_SSH_KEY=       # private key of the deploy user, e.g. ~/.ssh/deploy
