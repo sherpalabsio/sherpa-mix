@@ -3,6 +3,7 @@
 ## Settings files
 
 - `.envrc` holds the real values (token, server addresses). Git-ignored, never commit it.
-- `.envrc.example` is the committed template. Keep the two in sync: whenever a variable is
-  added, renamed or removed in `.envrc`, make the same change in `.envrc.example`, with a
-  made-up example value and a short comment. Never put real values in the example.
+- `.envrc.example` is the committed copy of `.envrc`: identical line for line (same variables,
+  order and comments), with every value left empty. Real values, secret or private, never go in
+  it; hints belong in the comments. After any `.envrc` change, regenerate it:
+  `sed -E 's/^(export [A-Z_]+=).*/\1/' .envrc > .envrc.example`
