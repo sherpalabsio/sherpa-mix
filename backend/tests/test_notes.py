@@ -63,3 +63,12 @@ def test_numbers_sent_as_text(client):
     item = add_item(client)
     body = {"id": "n2", "item_id": str(item["id"]), "at_seconds": "41", "text": "x"}
     assert client.post("/notes", json=body, headers=AUTH).json()["at_seconds"] == 41
+
+
+def test_delete_video_takes_its_notes(client):
+    item = add_item(client)
+    client.post("/notes", json=note(item["id"]), headers=AUTH)
+    assert client.delete(f"/items/{item['id']}", headers=AUTH).status_code == 204
+    assert client.get("/items", headers=AUTH).json() == []
+    assert client.get("/notes", headers=AUTH).json() == []
+    assert client.delete(f"/items/{item['id']}", headers=AUTH).status_code == 204

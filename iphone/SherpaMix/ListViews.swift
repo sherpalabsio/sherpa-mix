@@ -134,17 +134,11 @@ struct ListScreen: View {
                 ForEach(items) { item in
                     ItemRow(item: item, listened: listened)
                         .onTapGesture { tap(item) }
-                        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                            if listened {
-                                Button { store.backToList(item) } label: { Label("Back to list", systemImage: "arrow.uturn.backward") }
-                                    .tint(Theme.ink)
-                            } else {
-                                Button {
-                                    player.stop(ifPlaying: item.id)
-                                    store.markListened(item)
-                                } label: { Label("Listened", systemImage: "checkmark") }
-                                    .tint(Theme.ink)
-                            }
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            Button(role: .destructive) {
+                                player.stop(ifPlaying: item.id)
+                                store.delete(item)
+                            } label: { Label("Delete", systemImage: "trash") }
                         }
                         .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                         .listRowSeparator(.hidden)

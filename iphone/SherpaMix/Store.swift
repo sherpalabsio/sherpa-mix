@@ -188,13 +188,13 @@ final class Store: ObservableObject {
         if Prefs.removeAfterDays == 0 { try? FileManager.default.removeItem(at: Files.audio(item.id)) }
     }
 
-    func backToList(_ item: Item) {
-        guard let index = listened.firstIndex(where: { $0.id == item.id }) else { return }
-        var moved = listened.remove(at: index)
-        moved.list = "todo"
-        moved.listenedAt = nil
-        todo.append(moved)
-        queue("/items/\(item.id)/todo")
+    func delete(_ item: Item) {
+        todo.removeAll { $0.id == item.id }
+        listened.removeAll { $0.id == item.id }
+        notes.removeAll { $0.itemId == item.id }
+        Positions.clear(item.id)
+        try? FileManager.default.removeItem(at: Files.audio(item.id))
+        queue("/items/\(item.id)", method: "DELETE")
     }
 
     func move(_ item: Item, to folder: String) {

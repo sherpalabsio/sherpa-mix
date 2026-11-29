@@ -183,6 +183,18 @@ def item_back_to_todo(item_id: int) -> dict:
         return get_item(conn, item_id)
 
 
+@api.delete("/items/{item_id}", status_code=204)
+def delete_item(item_id: int) -> None:
+    """Deletes the video, its notes and its audio file."""
+    with db.session() as conn:
+        row = conn.execute("select file_name from items where id = ?", (item_id,)).fetchone()
+        if not row:
+            return
+        conn.execute("delete from items where id = ?", (item_id,))
+    if row["file_name"]:
+        (db.audio_dir() / row["file_name"]).unlink(missing_ok=True)
+
+
 class MoveItem(BaseModel):
     folder: str
 
