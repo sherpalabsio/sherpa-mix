@@ -198,6 +198,12 @@ $("create-folder").onsubmit = async (e) => {
   if ($("error").hidden) $("create-folder-name").value = "";
 };
 
+// Outline trash can (Lucide "trash-2"), drawn in the text colour.
+const TRASH_ICON = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor"
+  stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+  <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>`;
+
 let dragged = null;
 
 function folderAdminRow(folder) {
@@ -249,7 +255,8 @@ function folderAdminRow(folder) {
   count.title = `${folder.item_count} videos (${folder.todo_count} to listen)`;
 
   const del = document.createElement("button");
-  del.textContent = "✗";
+  del.className = "delete";
+  del.innerHTML = TRASH_ICON;
   del.disabled = folder.item_count > 0;
   del.title = del.disabled ? "Only empty folders can be deleted" : `Delete ${folder.name}`;
   del.onclick = () => folderChange(`/folders/${folder.id}`, { method: "DELETE" });

@@ -266,3 +266,16 @@ label input {
   cursor: default;
 }
 
+
+.row button.delete {
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  border: none;
+  background: none;
+  color: var(--pink);
+}
+
+.row button.delete:hover:not(:disabled) {
+  color: var(--blue);
+}
