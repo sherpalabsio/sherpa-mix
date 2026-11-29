@@ -14,7 +14,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 struct SherpaMixApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @Environment(\.scenePhase) private var phase
-    @ObservedObject private var store = Shared.store
+    @StateObject private var store = Store()
     @StateObject private var player = Player()
 
     nonisolated static let refreshTask = "io.sherpalabs.mix.refresh"
