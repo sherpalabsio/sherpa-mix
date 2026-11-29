@@ -7,8 +7,7 @@ from pathlib import Path
 SCHEMA = """
 create table if not exists folders (
   id integer primary key,
-  name text not null unique,
-  position integer not null default 0
+  name text not null unique
 );
 
 create table if not exists items (
@@ -45,15 +44,7 @@ def init() -> None:
     audio_dir().mkdir(parents=True, exist_ok=True)
     with session() as conn:
         conn.executescript(SCHEMA)
-        _migrate(conn)
 
-
-def _migrate(conn) -> None:
-    """Bring an older database up to the current schema."""
-    folder_columns = {r["name"] for r in conn.execute("pragma table_info(folders)")}
-    if "position" not in folder_columns:
-        conn.execute("alter table folders add column position integer not null default 0")
-        conn.execute("update folders set position = id")
 
 
 @contextmanager

@@ -226,19 +226,8 @@ label input {
   gap: 6px;
 }
 
-.folder-row {
-  gap: 2px;
-}
 
-.folder-row.dragging {
-  opacity: 0.5;
-}
 
-.folder-row .handle {
-  cursor: grab;
-  color: var(--pink);
-  font-size: 14px;
-}
 
 .folder-row .folder-name {
   flex: 1;

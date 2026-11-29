@@ -164,7 +164,7 @@ $("gear").onclick = () => {
   if (!opening) start(); // back to the main view, with any folder changes
 };
 
-// ---- folder admin: rename, delete, drag to reorder ----
+// ---- folder admin: create, rename, delete ----
 
 async function loadFolderAdmin() {
   renderFolderAdmin(await api("/folders"));
@@ -204,37 +204,11 @@ const TRASH_ICON = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" 
   <path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
   <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>`;
 
-let dragged = null;
 
 function folderAdminRow(folder) {
   const row = document.createElement("div");
   row.className = "row folder-row";
   row.dataset.id = folder.id;
-
-  const handle = document.createElement("span");
-  handle.className = "handle";
-  handle.textContent = "⠿";
-  handle.title = "Drag to reorder";
-  // Only the handle starts a drag, so the name stays easy to click and edit.
-  handle.onmousedown = () => (row.draggable = true);
-  row.ondragend = () => {
-    row.draggable = false;
-    row.classList.remove("dragging");
-    dragged = null;
-    const ids = [...$("folder-list").children].map((r) => Number(r.dataset.id));
-    folderChange("/folders/order", { method: "PUT", body: JSON.stringify({ ids }) });
-  };
-  row.ondragstart = (e) => {
-    dragged = row;
-    row.classList.add("dragging");
-    e.dataTransfer.effectAllowed = "move";
-  };
-  row.ondragover = (e) => {
-    e.preventDefault();
-    if (!dragged || dragged === row) return;
-    const { top, height } = row.getBoundingClientRect();
-    row.parentNode.insertBefore(dragged, e.clientY < top + height / 2 ? row : row.nextSibling);
-  };
 
   const name = document.createElement("input");
   name.className = "folder-name";
@@ -261,7 +235,7 @@ function folderAdminRow(folder) {
   del.title = del.disabled ? "Only empty folders can be deleted" : `Delete ${folder.name}`;
   del.onclick = () => folderChange(`/folders/${folder.id}`, { method: "DELETE" });
 
-  row.append(handle, name, count, del);
+  row.append(name, count, del);
   return row;
 }
 
