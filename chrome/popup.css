@@ -215,3 +215,51 @@ label input {
   border-radius: 4px;
   font-size: 12px;
 }
+
+.folder-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.folder-row.dragging {
+  opacity: 0.5;
+}
+
+.folder-row .handle {
+  cursor: grab;
+  color: var(--pink);
+  font-size: 14px;
+}
+
+.folder-row .folder-name {
+  flex: 1;
+  padding: 2px 4px;
+  border: 1px solid transparent;
+  background: transparent;
+  font-weight: bold;
+  font-size: 12px;
+}
+
+.folder-row .folder-name:hover,
+.folder-row .folder-name:focus {
+  border-color: var(--pink);
+  background: #fff;
+  outline: none;
+}
+
+.folder-row .count {
+  color: var(--pink);
+  font-weight: bold;
+}
+
+.row button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.hint {
+  margin-top: 8px;
+  font-size: 11px;
+  opacity: 0.85;
+}

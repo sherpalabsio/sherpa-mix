@@ -97,7 +97,7 @@ def test_lists_and_folders(client):
     assert client.get("/items", params={"list": "listened"}, headers=AUTH).json() == []
 
     folders = client.get("/folders", headers=AUTH).json()
-    assert folders == [{"name": "Product", "todo_count": 1}, {"name": "Tech", "todo_count": 1}]
+    assert [(f["name"], f["todo_count"]) for f in folders] == [("Tech", 1), ("Product", 1)]
 
 
 @pytest.mark.parametrize(

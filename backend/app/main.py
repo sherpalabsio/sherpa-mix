@@ -23,7 +23,7 @@ app = FastAPI(title="sherpa_mix", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origin_regex=r"chrome-extension://[a-p]{32}",
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=["Authorization", "Content-Type"],
 )
 
@@ -99,7 +99,12 @@ def add_item(body: AddItem, response: Response) -> dict:
             response.status_code = 200
             return get_item(conn, existing["id"])
 
-        conn.execute("insert into folders (name) values (?) on conflict (name) do nothing", (folder,))
+        conn.execute(
+            """insert into folders (name, position)
+               values (?, (select coalesce(max(position), 0) + 1 from folders))
+               on conflict (name) do nothing""",
+            (folder,),
+        )
         folder_id = conn.execute("select id from folders where name = ?", (folder,)).fetchone()["id"]
         position = conn.execute(
             "select coalesce(max(position), 0) + 1 from items where list = 'todo'"
@@ -186,12 +191,63 @@ def progress() -> dict:
 @api.get("/folders")
 def list_folders() -> list[dict]:
     with db.session() as conn:
-        rows = conn.execute(
-            """select folders.name, count(items.id) as todo_count from folders
-               left join items on items.folder_id = folders.id and items.list = 'todo'
-               group by folders.id order by folders.name"""
-        ).fetchall()
+        return _folders(conn)
+
+
+def _folders(conn) -> list[dict]:
+    rows = conn.execute(
+        """select folders.id, folders.name,
+                  coalesce(sum(items.list = 'todo'), 0) as todo_count,
+                  count(items.id) as item_count
+           from folders left join items on items.folder_id = folders.id
+           group by folders.id order by folders.position, folders.name"""
+    ).fetchall()
     return [dict(r) for r in rows]
+
+
+def _folder_exists(conn, folder_id: int) -> None:
+    if not conn.execute("select 1 from folders where id = ?", (folder_id,)).fetchone():
+        raise HTTPException(404, "no such folder")
+
+
+class FolderName(BaseModel):
+    name: str
+
+
+@api.post("/folders/{folder_id}/rename")
+def rename_folder(folder_id: int, body: FolderName) -> list[dict]:
+    name = body.name.strip()
+    if not name:
+        raise HTTPException(422, "folder name is empty")
+    with db.session() as conn:
+        _folder_exists(conn, folder_id)
+        if conn.execute("select 1 from folders where name = ? and id != ?", (name, folder_id)).fetchone():
+            raise HTTPException(409, f"there is already a folder called {name}")
+        conn.execute("update folders set name = ? where id = ?", (name, folder_id))
+        return _folders(conn)
+
+
+@api.delete("/folders/{folder_id}")
+def delete_folder(folder_id: int) -> list[dict]:
+    """Only empty folders can go, so no item is ever left without one."""
+    with db.session() as conn:
+        _folder_exists(conn, folder_id)
+        if conn.execute("select 1 from items where folder_id = ?", (folder_id,)).fetchone():
+            raise HTTPException(409, "folder is not empty")
+        conn.execute("delete from folders where id = ?", (folder_id,))
+        return _folders(conn)
+
+
+class FolderOrder(BaseModel):
+    ids: list[int]
+
+
+@api.put("/folders/order")
+def reorder_folders(body: FolderOrder) -> list[dict]:
+    with db.session() as conn:
+        for position, folder_id in enumerate(body.ids, start=1):
+            conn.execute("update folders set position = ? where id = ?", (position, folder_id))
+        return _folders(conn)
 
 
 @app.get("/health")

@@ -26,12 +26,20 @@
     <div id="queue" class="queue"></div>
   </div>
 
-  <form id="settings" hidden>
+  <div id="settings-view" hidden>
+  <div id="folder-admin">
+    <h2 class="section-title">Folders</h2>
+    <div id="folder-list" class="folder-list"></div>
+    <div class="hint">Drag ⠿ to reorder. Click a name to rename. Only empty folders can be deleted.</div>
+  </div>
+
+  <form id="settings">
     <h2 class="section-title">Server</h2>
     <label>Address <input id="server" placeholder="https://mix.example.com" required></label>
     <label>Password <input id="token" type="password" required></label>
     <button type="submit" class="chip wide">Save</button>
   </form>
+  </div>
 
   <div id="error" class="error" hidden></div>
 

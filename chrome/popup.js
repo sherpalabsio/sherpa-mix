@@ -170,13 +170,106 @@ function queueRow(item) {
 // ---- settings ----
 
 function showSettings(show) {
-  $("settings").hidden = !show;
+  $("settings-view").hidden = !show;
   $("main").hidden = show;
   $("server").value = settings.server || "";
   $("token").value = settings.token || "";
+  const connected = settings.server && settings.token;
+  $("folder-admin").hidden = !connected;
+  if (show && connected) loadFolderAdmin().catch(showError);
 }
 
-$("gear").onclick = () => showSettings($("settings").hidden);
+$("gear").onclick = () => {
+  const opening = $("settings-view").hidden;
+  showSettings(opening);
+  if (!opening) start(); // back to the main view, with any folder changes
+};
+
+// ---- folder admin: rename, delete, drag to reorder ----
+
+async function loadFolderAdmin() {
+  renderFolderAdmin(await api("/folders"));
+}
+
+function renderFolderAdmin(folders) {
+  const box = $("folder-list");
+  box.replaceChildren();
+  if (!folders.length) {
+    box.innerHTML = '<div class="empty">No folders yet. Add a video to make one.</div>';
+    return;
+  }
+  for (const f of folders) box.append(folderAdminRow(f));
+}
+
+async function folderChange(path, options) {
+  showError(null);
+  try {
+    renderFolderAdmin(await api(path, options));
+  } catch (err) {
+    showError(err);
+    loadFolderAdmin().catch(showError); // put the list back as the server has it
+  }
+}
+
+let dragged = null;
+
+function folderAdminRow(folder) {
+  const row = document.createElement("div");
+  row.className = "row folder-row";
+  row.dataset.id = folder.id;
+
+  const handle = document.createElement("span");
+  handle.className = "handle";
+  handle.textContent = "⠿";
+  handle.title = "Drag to reorder";
+  // Only the handle starts a drag, so the name stays easy to click and edit.
+  handle.onmousedown = () => (row.draggable = true);
+  row.ondragend = () => {
+    row.draggable = false;
+    row.classList.remove("dragging");
+    dragged = null;
+    const ids = [...$("folder-list").children].map((r) => Number(r.dataset.id));
+    folderChange("/folders/order", { method: "PUT", body: JSON.stringify({ ids }) });
+  };
+  row.ondragstart = (e) => {
+    dragged = row;
+    row.classList.add("dragging");
+    e.dataTransfer.effectAllowed = "move";
+  };
+  row.ondragover = (e) => {
+    e.preventDefault();
+    if (!dragged || dragged === row) return;
+    const { top, height } = row.getBoundingClientRect();
+    row.parentNode.insertBefore(dragged, e.clientY < top + height / 2 ? row : row.nextSibling);
+  };
+
+  const name = document.createElement("input");
+  name.className = "folder-name";
+  name.value = folder.name;
+  name.onkeydown = (e) => {
+    if (e.key === "Enter") name.blur();
+    if (e.key === "Escape") (name.value = folder.name), name.blur();
+  };
+  name.onchange = () => {
+    const value = name.value.trim();
+    if (!value || value === folder.name) return (name.value = folder.name);
+    folderChange(`/folders/${folder.id}/rename`, { method: "POST", body: JSON.stringify({ name: value }) });
+  };
+
+  const count = document.createElement("span");
+  count.className = "count";
+  count.textContent = folder.item_count;
+  count.title = `${folder.item_count} videos (${folder.todo_count} to listen)`;
+
+  const del = document.createElement("button");
+  del.textContent = "✗";
+  del.disabled = folder.item_count > 0;
+  del.title = del.disabled ? "Only empty folders can be deleted" : `Delete ${folder.name}`;
+  del.onclick = () => folderChange(`/folders/${folder.id}`, { method: "DELETE" });
+
+  row.append(handle, name, count, del);
+  return row;
+}
 
 $("settings").onsubmit = async (e) => {
   e.preventDefault();
