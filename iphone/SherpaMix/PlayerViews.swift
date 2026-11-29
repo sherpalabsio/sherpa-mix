@@ -6,7 +6,7 @@ struct PlayerView: View {
     @EnvironmentObject var player: Player
     @Environment(\.dismiss) private var dismiss
     @State private var dragging: Double?
-    @State private var noteAt: Int?
+    @State private var noteBox: NoteBox?
 
     var body: some View {
         if let item = player.current {
@@ -55,7 +55,7 @@ struct PlayerView: View {
                 if notes.isEmpty {
                     Spacer(minLength: 0)
                 } else {
-                    VideoNotes(notes: notes) { player.seek(to: Double($0.atSeconds)) }
+                    VideoNotes(notes: notes) { player.seek(to: Double($0.atSeconds)) } edit: { noteBox = .edit($0) }
                 }
 
                 VStack(spacing: 8) {
@@ -88,7 +88,7 @@ struct PlayerView: View {
                 }
                 .frame(maxWidth: .infinity)
 
-                Button { noteAt = Int(player.time) } label: {
+                Button { noteBox = .new(Int(player.time)) } label: {
                     Label("Note", systemImage: "pencil")
                 }
                 .buttonStyle(BlockButtonStyle(filled: false))
@@ -96,21 +96,51 @@ struct PlayerView: View {
             }
             .padding(.bottom, 16)
             .background(Theme.background.ignoresSafeArea())
-            .sheet(item: Binding(get: { noteAt.map(NoteStart.init) }, set: { noteAt = $0?.id })) { start in
-                NoteSheet(item: item, seconds: start.id)
-            }
+            .sheet(item: $noteBox) { box in NoteSheet(item: item, box: box) }
         } else {
             Color.clear.onAppear { dismiss() }
         }
     }
 }
 
-private struct NoteStart: Identifiable { let id: Int }
+/// What the note box is for: a new note at a second, or changing one.
+enum NoteBox: Identifiable {
+    case new(Int), edit(Note)
+    var id: String {
+        switch self {
+        case .new(let seconds): "new-\(seconds)"
+        case .edit(let note): note.id
+        }
+    }
+}
 
-/// The notes of the video in the player. Tap one to jump there.
+/// The black time button on a note. Tap to play from there.
+struct NoteTime: View {
+    let seconds: Int
+    var dimmed = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: "play.fill").font(.system(size: 9))
+                Text(Fmt.clock(Double(seconds))).font(Theme.text(11, .bold))
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 10)
+            .frame(minWidth: 64, minHeight: 30, maxHeight: 30, alignment: .leading)
+            .background(Capsule().fill(dimmed ? Theme.grey : Theme.ink))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Play from \(Fmt.clock(Double(seconds)))")
+    }
+}
+
+/// The notes of the video in the player. The time jumps there, the words open the note.
 struct VideoNotes: View {
     let notes: [Note]
     let jump: (Note) -> Void
+    let edit: (Note) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -118,19 +148,17 @@ struct VideoNotes: View {
             ScrollView {
                 VStack(spacing: 0) {
                     ForEach(notes) { note in
-                        Button { jump(note) } label: {
-                            HStack(spacing: 12) {
-                                Text(Fmt.clock(Double(note.atSeconds))).font(Theme.text(12, .bold)).frame(width: 52, alignment: .leading)
-                                Text(note.text).font(Theme.text(13)).lineLimit(1)
-                                    .foregroundStyle(note.doneAt == nil ? Theme.ink : Theme.grey)
-                                Spacer(minLength: 0)
+                        HStack(spacing: 10) {
+                            NoteTime(seconds: note.atSeconds) { jump(note) }
+                            Button { edit(note) } label: {
+                                Text(note.text).font(Theme.text(13)).foregroundStyle(Theme.ink).lineLimit(1)
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                                    .contentShape(Rectangle())
                             }
-                            .frame(height: 44)
-                            .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
-                            .contentShape(Rectangle())
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(Theme.ink)
+                        .frame(height: 44)
+                        .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
                     }
                 }
             }
@@ -140,21 +168,31 @@ struct VideoNotes: View {
     }
 }
 
-/// Write a note. Playback pauses while it's open. Drag the time up or down to move it by seconds.
+/// Write or change a note. Playback pauses while it's open. Drag the time up or down to move it by seconds.
 struct NoteSheet: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var player: Player
     @Environment(\.dismiss) private var dismiss
     let item: Item
-    @State var seconds: Int
+    let note: Note?
+    @State private var seconds: Int
     @State private var dragStart: Int?
-    @State private var text = ""
+    @State private var text: String
     @State private var wasPlaying = false
     @FocusState private var focused: Bool
 
-    init(item: Item, seconds: Int) {
+    init(item: Item, box: NoteBox) {
         self.item = item
-        _seconds = State(initialValue: seconds)
+        switch box {
+        case .new(let seconds):
+            note = nil
+            _seconds = State(initialValue: seconds)
+            _text = State(initialValue: "")
+        case .edit(let note):
+            self.note = note
+            _seconds = State(initialValue: note.atSeconds)
+            _text = State(initialValue: note.text)
+        }
     }
 
     var body: some View {
@@ -171,7 +209,7 @@ struct NoteSheet: View {
                         .onChanged { drag in
                             let start = dragStart ?? seconds
                             dragStart = start
-                            let limit = max(Int(player.duration), 0)
+                            let limit = item.durationSeconds ?? Int.max
                             seconds = min(max(start + Int(drag.translation.height / 12), 0), limit)
                         }
                         .onEnded { _ in dragStart = nil })
@@ -180,7 +218,7 @@ struct NoteSheet: View {
                     }
                 Spacer()
                 Button("SAVE") {
-                    store.addNote(item, at: seconds, text: text)
+                    if let note { store.editNote(note, at: seconds, text: text) } else { store.addNote(item, at: seconds, text: text) }
                     dismiss()
                 }
                 .font(Theme.text(10, .bold)).tracking(2.5).foregroundStyle(.white)
@@ -195,11 +233,18 @@ struct NoteSheet: View {
                 .focused($focused)
                 .padding(.horizontal, 12).padding(.vertical, 10)
                 .overlay(Rectangle().stroke(Theme.ink, lineWidth: 2))
+            if let note {
+                Button("Delete note") {
+                    store.deleteNote(note)
+                    dismiss()
+                }
+                .buttonStyle(BlockButtonStyle(filled: false))
+            }
         }
         .padding(.horizontal, 20)
         .padding(.top, 14)
         .frame(maxHeight: .infinity, alignment: .top)
-        .presentationDetents([.height(190)])
+        .presentationDetents([.height(note == nil ? 190 : 250)])
         .presentationDragIndicator(.visible)
         .background(Color.white)
         .onAppear {

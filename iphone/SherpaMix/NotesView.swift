@@ -1,42 +1,35 @@
 import SwiftUI
 
-/// All notes, grouped by video. Tap the time to play from there.
+/// All notes, grouped by video. The time plays from there, the words open the note.
 struct NotesScreen: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var player: Player
-    @State private var done = false
+    @State private var editing: (item: Item, note: Note)?
     var openPlayer: () -> Void
 
     var body: some View {
         let groups = self.groups
         VStack(spacing: 0) {
             Header(title: "Notes")
-            HStack(spacing: 22) {
-                Button { done = false } label: { SpacedLabel(text: "To check", active: !done) }
-                Button { done = true } label: { SpacedLabel(text: "Done", active: done) }
-            }
-            .buttonStyle(.plain)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 20)
-            .padding(.top, 14)
-            .padding(.bottom, 4)
             List {
                 ForEach(groups, id: \.item.id) { group in
                     Section {
                         ForEach(group.notes) { note in
-                            row(note, group.item)
-                                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                    Button { store.setDone(note, !done) } label: {
-                                        Label(done ? "Back" : "Done", systemImage: done ? "arrow.uturn.backward" : "checkmark")
-                                    }
-                                    .tint(Theme.ink)
-                                    Button(role: .destructive) { store.deleteNote(note) } label: {
-                                        Label("Delete", systemImage: "trash")
-                                    }
+                            HStack(spacing: 10) {
+                                NoteTime(seconds: note.atSeconds, dimmed: !Files.hasAudio(group.item.id)) {
+                                    play(group.item, from: note)
                                 }
-                                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
-                                .listRowSeparator(.hidden)
-                                .listRowBackground(Color.clear)
+                                Button { editing = (group.item, note) } label: {
+                                    Text(note.text).font(Theme.text(13)).foregroundStyle(Theme.ink)
+                                        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
+                            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                            .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
                         }
                     } header: {
                         HStack(spacing: 10) {
@@ -49,7 +42,7 @@ struct NotesScreen: View {
                     }
                 }
                 if groups.isEmpty {
-                    Text(done ? "Nothing done yet." : "No notes.")
+                    Text("No notes.")
                         .font(Theme.text(11, .semibold)).tracking(2).textCase(.uppercase)
                         .foregroundStyle(Theme.grey)
                         .padding(.top, 24)
@@ -61,34 +54,15 @@ struct NotesScreen: View {
             .scrollContentBackground(.hidden)
             .refreshable { await store.sync() }
         }
-    }
-
-    private func row(_ note: Note, _ item: Item) -> some View {
-        HStack(spacing: 10) {
-            Button { play(item, from: note) } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "play.fill").font(.system(size: 9))
-                    Text(Fmt.clock(Double(note.atSeconds))).font(Theme.text(11, .bold))
-                }
-                .foregroundStyle(.white)
-                .padding(.horizontal, 10)
-                .frame(height: 30)
-                .background(Capsule().fill(Files.hasAudio(item.id) ? Theme.ink : Theme.grey))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Play from \(Fmt.clock(Double(note.atSeconds)))")
-            Text(note.text).font(Theme.text(13)).foregroundStyle(Theme.ink)
-                .frame(maxWidth: .infinity, alignment: .leading)
+        .sheet(item: Binding(get: { editing.map { NoteBox.edit($0.note) } }, set: { if $0 == nil { editing = nil } })) { box in
+            if let item = editing?.item { NoteSheet(item: item, box: box) }
         }
-        .frame(minHeight: 48)
-        .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
     }
 
-    /// Videos with notes in the chosen list, A to Z by title.
+    /// Videos with notes, A to Z by title.
     private var groups: [(item: Item, notes: [Note])] {
         let items = Dictionary((store.todo + store.listened).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        let shown = store.notes.filter { ($0.doneAt != nil) == done }
-        return Dictionary(grouping: shown, by: \.itemId)
+        return Dictionary(grouping: store.notes, by: \.itemId)
             .compactMap { id, notes in items[id].map { ($0, notes.sorted { $0.atSeconds < $1.atSeconds }) } }
             .sorted { $0.item.displayTitle.localizedCaseInsensitiveCompare($1.item.displayTitle) == .orderedAscending }
     }

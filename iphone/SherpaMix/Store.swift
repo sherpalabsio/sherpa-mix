@@ -21,6 +21,7 @@ final class Store: ObservableObject {
     }
 
     private var syncing = false
+    private var syncAgain = false
     private var reporting = false
 
     init() {
@@ -69,16 +70,27 @@ final class Store: ObservableObject {
     // MARK: sync
 
     func sync() async {
-        guard Prefs.configured, !syncing else { return }
+        guard Prefs.configured else { return }
+        guard !syncing else { syncAgain = true; return }
         syncing = true
         defer { syncing = false }
+        repeat {
+            syncAgain = false
+            await syncOnce()
+        } while syncAgain
+    }
+
+    private func syncOnce() async {
         await sendPending()
+        let unsent = pending.count
         do {
             async let f: [Folder] = API.get("/folders")
             async let t: [Item] = API.get("/items?list=todo")
             async let l: [Item] = API.get("/items?list=listened")
             async let n: [Note] = API.get("/notes")
             let (newFolders, newTodo, newListened, newNotes) = try await (f, t, l, n)
+            // A change made while this was loading isn't on the server yet; the next round picks it up.
+            guard pending.count == unsent else { return }
             folders = newFolders.map(\.name)
             todo = newTodo
             listened = newListened
@@ -204,10 +216,12 @@ final class Store: ObservableObject {
         queue("/notes", body: ["id": note.id, "item_id": "\(item.id)", "at_seconds": "\(note.atSeconds)", "text": text])
     }
 
-    func setDone(_ note: Note, _ done: Bool) {
-        guard let i = notes.firstIndex(where: { $0.id == note.id }) else { return }
-        notes[i].doneAt = done ? Fmt.nowServer() : nil
-        queue("/notes/\(note.id)/\(done ? "done" : "open")")
+    func editNote(_ note: Note, at seconds: Int, text: String) {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, let i = notes.firstIndex(where: { $0.id == note.id }) else { return }
+        notes[i].atSeconds = max(0, seconds)
+        notes[i].text = text
+        queue("/notes/\(note.id)", body: ["at_seconds": "\(notes[i].atSeconds)", "text": text])
     }
 
     func deleteNote(_ note: Note) {

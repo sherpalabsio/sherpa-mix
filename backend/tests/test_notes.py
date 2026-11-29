@@ -28,7 +28,7 @@ def test_add_twice_saves_once(client):
     item = add_item(client)
     first = client.post("/notes", json=note(item["id"]), headers=AUTH)
     assert first.status_code == 201
-    assert first.json()["at_seconds"] == 41 and first.json()["done_at"] is None
+    assert first.json()["at_seconds"] == 41
     client.post("/notes", json=note(item["id"]), headers=AUTH)
     assert len(client.get("/notes", headers=AUTH).json()) == 1
 
@@ -39,14 +39,15 @@ def test_bad_notes(client):
     assert client.post("/notes", json=note(999), headers=AUTH).status_code == 404
 
 
-def test_done_open_delete(client):
+def test_edit_and_delete(client):
     item = add_item(client)
     client.post("/notes", json=note(item["id"]), headers=AUTH)
-    assert client.post("/notes/n1/done", headers=AUTH).json()["done_at"]
-    assert client.post("/notes/n1/open", headers=AUTH).json()["done_at"] is None
+    edited = client.post("/notes/n1", json={"at_seconds": 38, "text": "Which book? Ask"}, headers=AUTH).json()
+    assert (edited["at_seconds"], edited["text"]) == (38, "Which book? Ask")
+    assert client.post("/notes/n1", json={"at_seconds": 1, "text": " "}, headers=AUTH).status_code == 422
     assert client.delete("/notes/n1", headers=AUTH).status_code == 204
     assert client.get("/notes", headers=AUTH).json() == []
-    assert client.post("/notes/n1/done", headers=AUTH).status_code == 404
+    assert client.post("/notes/n1", json={"at_seconds": 1, "text": "x"}, headers=AUTH).status_code == 404
 
 
 def test_notes_go_with_their_folder(client):

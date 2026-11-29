@@ -290,8 +290,11 @@ class NewNote(BaseModel):
     text: str
 
 
+NOTE_SELECT = "select id, item_id, at_seconds, text, created_at from notes"
+
+
 def _note(conn, note_id: str) -> dict:
-    row = conn.execute("select * from notes where id = ?", (note_id,)).fetchone()
+    row = conn.execute(NOTE_SELECT + " where id = ?", (note_id,)).fetchone()
     if not row:
         raise HTTPException(404, "no such note")
     return dict(row)
@@ -300,7 +303,7 @@ def _note(conn, note_id: str) -> dict:
 @api.get("/notes")
 def list_notes() -> list[dict]:
     with db.session() as conn:
-        return [dict(r) for r in conn.execute("select * from notes order by item_id, at_seconds")]
+        return [dict(r) for r in conn.execute(NOTE_SELECT + " order by item_id, at_seconds")]
 
 
 @api.post("/notes", status_code=201)
@@ -317,17 +320,19 @@ def add_note(body: NewNote) -> dict:
         return _note(conn, body.id)
 
 
-@api.post("/notes/{note_id}/done")
-def note_done(note_id: str) -> dict:
-    with db.session() as conn:
-        conn.execute("update notes set done_at = coalesce(done_at, datetime('now')) where id = ?", (note_id,))
-        return _note(conn, note_id)
+class EditNote(BaseModel):
+    at_seconds: int
+    text: str
 
 
-@api.post("/notes/{note_id}/open")
-def note_open(note_id: str) -> dict:
+@api.post("/notes/{note_id}")
+def edit_note(note_id: str, body: EditNote) -> dict:
+    text = body.text.strip()
+    if not text:
+        raise HTTPException(422, "note is empty")
     with db.session() as conn:
-        conn.execute("update notes set done_at = null where id = ?", (note_id,))
+        _note(conn, note_id)
+        conn.execute("update notes set at_seconds = ?, text = ? where id = ?", (max(0, body.at_seconds), text, note_id))
         return _note(conn, note_id)
 
 

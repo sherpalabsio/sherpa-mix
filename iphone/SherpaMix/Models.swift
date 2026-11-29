@@ -23,9 +23,8 @@ struct Item: Codable, Identifiable, Equatable {
 struct Note: Codable, Identifiable, Equatable {
     let id: String
     let itemId: Int
-    let atSeconds: Int
-    let text: String
-    var doneAt: String?
+    var atSeconds: Int
+    var text: String
 }
 
 struct Folder: Codable {
