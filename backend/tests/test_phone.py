@@ -1,0 +1,40 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from app import db
+from app.main import app
+
+AUTH = {"Authorization": "Bearer secret"}
+ZOO = "https://www.youtube.com/watch?v=jNQXAC9IVRw"
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setenv("SHERPA_MIX_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("SHERPA_MIX_TOKEN", "secret")
+    db.init()
+    return TestClient(app)
+
+
+def add(client, folder="Tech"):
+    return client.post("/items", json={"url": ZOO, "folder": folder}, headers=AUTH).json()
+
+
+def test_listened_and_back(client):
+    item = add(client)
+    done = client.post(f"/items/{item['id']}/listened", headers=AUTH).json()
+    assert done["list"] == "listened" and done["listened_at"]
+    assert [i["id"] for i in client.get("/items?list=listened", headers=AUTH).json()] == [item["id"]]
+    assert client.get("/items?list=todo", headers=AUTH).json() == []
+
+    back = client.post(f"/items/{item['id']}/todo", headers=AUTH).json()
+    assert back["list"] == "todo" and back["listened_at"] is None
+
+
+def test_move_to_folder(client):
+    item = add(client)
+    client.post("/folders", json={"name": "Product"}, headers=AUTH)
+    moved = client.post(f"/items/{item['id']}/move", json={"folder": "Product"}, headers=AUTH).json()
+    assert moved["folder"] == "Product"
+    assert client.post(f"/items/{item['id']}/move", json={"folder": "Nope"}, headers=AUTH).status_code == 404
+    assert client.post("/items/999/listened", headers=AUTH).status_code == 404

@@ -166,6 +166,38 @@ def item_on_phone(item_id: int) -> dict:
         return get_item(conn, item_id)
 
 
+@api.post("/items/{item_id}/listened")
+def item_listened(item_id: int) -> dict:
+    with db.session() as conn:
+        conn.execute(
+            "update items set list = 'listened', listened_at = coalesce(listened_at, datetime('now')) where id = ?",
+            (item_id,),
+        )
+        return get_item(conn, item_id)
+
+
+@api.post("/items/{item_id}/todo")
+def item_back_to_todo(item_id: int) -> dict:
+    with db.session() as conn:
+        conn.execute("update items set list = 'todo', listened_at = null where id = ?", (item_id,))
+        return get_item(conn, item_id)
+
+
+class MoveItem(BaseModel):
+    folder: str
+
+
+@api.post("/items/{item_id}/move")
+def move_item(item_id: int, body: MoveItem) -> dict:
+    with db.session() as conn:
+        get_item(conn, item_id)
+        folder = conn.execute("select id from folders where name = ?", (body.folder.strip(),)).fetchone()
+        if not folder:
+            raise HTTPException(404, "no such folder")
+        conn.execute("update items set folder_id = ? where id = ?", (folder["id"], item_id))
+        return get_item(conn, item_id)
+
+
 @api.get("/progress")
 def progress() -> dict:
     """For the Chrome panel: everything still on its way to the phone, then the last 5 that made it."""
