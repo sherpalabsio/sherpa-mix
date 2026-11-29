@@ -147,6 +147,16 @@ final class Store: ObservableObject {
                 try? FileManager.default.removeItem(at: file)
             }
         }
+        removeOldThumbs()
+    }
+
+    /// Thumbnails go when their video is gone from both lists.
+    private func removeOldThumbs() {
+        let known = Set((todo + listened).map(\.youtubeId))
+        let files = (try? FileManager.default.contentsOfDirectory(at: Files.thumbDir, includingPropertiesForKeys: nil)) ?? []
+        for file in files where !known.contains(file.deletingPathExtension().lastPathComponent) {
+            try? FileManager.default.removeItem(at: file)
+        }
     }
 
     // MARK: changes, applied here first and sent to the server when it's reachable
