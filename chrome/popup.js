@@ -71,15 +71,7 @@ async function loadFolders() {
   const box = $("folders");
   box.replaceChildren();
   for (const f of folders) box.append(folderButton(f.name));
-  const add = document.createElement("button");
-  add.className = "chip ghost";
-  add.textContent = "+ New";
-  add.disabled = !video;
-  add.onclick = () => {
-    $("new-folder").hidden = false;
-    $("new-folder-name").focus();
-  };
-  box.append(add);
+  if (!folders.length) box.innerHTML = '<div class="empty">No folders yet. Make one in ⚙.</div>';
 }
 
 function folderButton(name) {
@@ -100,29 +92,16 @@ async function addTo(folder) {
     });
     $("added").textContent =
       item.folder === folder ? `✓ Added to ${folder}` : `Already in ${item.folder}`;
-    $("new-folder").hidden = true;
-    $("new-folder-name").value = "";
     await Promise.all([loadFolders(), loadQueue()]);
   } catch (err) {
     showError(err);
   }
 }
 
-$("new-folder").onsubmit = (e) => {
-  e.preventDefault();
-  const name = $("new-folder-name").value.trim();
-  if (name) addTo(name);
-};
-
 // ---- queue ----
 
 async function loadQueue() {
-  const { counts, items } = await api("/progress");
-
-  const parts = ["on_phone", "on_server", "downloading", "waiting", "failed"]
-    .filter((s) => counts[s])
-    .map((s) => `${counts[s]} ${STAGES[s].label}`);
-  $("counts").textContent = parts.length ? parts.join(" · ") : "";
+  const { items } = await api("/progress");
 
   const box = $("queue");
   box.replaceChildren();
@@ -163,7 +142,7 @@ function queueRow(item) {
     extra.append(retry);
   }
 
-  row.append(stage, name, folder, extra);
+  row.append(stage, name, extra, folder); // folder sits at the far right
   return row;
 }
 

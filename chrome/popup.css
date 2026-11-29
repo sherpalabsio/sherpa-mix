@@ -188,8 +188,12 @@ label input {
   font-weight: bold;
 }
 
-.row .extra {
-  min-width: 34px;
+.row .extra:empty {
+  display: none;
+}
+
+.row .folder {
+  margin-left: auto;
   text-align: right;
 }
 
