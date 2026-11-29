@@ -214,6 +214,21 @@ class FolderName(BaseModel):
     name: str
 
 
+@api.post("/folders", status_code=201)
+def create_folder(body: FolderName) -> list[dict]:
+    name = body.name.strip()
+    if not name:
+        raise HTTPException(422, "folder name is empty")
+    with db.session() as conn:
+        if conn.execute("select 1 from folders where name = ?", (name,)).fetchone():
+            raise HTTPException(409, f"there is already a folder called {name}")
+        conn.execute(
+            "insert into folders (name, position) values (?, (select coalesce(max(position), 0) + 1 from folders))",
+            (name,),
+        )
+        return _folders(conn)
+
+
 @api.post("/folders/{folder_id}/rename")
 def rename_folder(folder_id: int, body: FolderName) -> list[dict]:
     name = body.name.strip()

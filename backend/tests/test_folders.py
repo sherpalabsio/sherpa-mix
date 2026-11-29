@@ -86,3 +86,12 @@ def test_old_database_gets_folder_order(tmp_path, monkeypatch):
     conn.close()
     db.init()
     assert names(TestClient(app)) == ["Tech", "Product"]
+
+
+def test_create_empty_folder_at_the_end(client):
+    add(client, "jNQXAC9IVRw", "Tech")
+    res = client.post("/folders", json={"name": " Trading "}, headers=AUTH)
+    assert res.status_code == 201
+    assert [(f["name"], f["item_count"]) for f in res.json()] == [("Tech", 1), ("Trading", 0)]
+    assert client.post("/folders", json={"name": "Tech"}, headers=AUTH).status_code == 409
+    assert client.post("/folders", json={"name": " "}, headers=AUTH).status_code == 422

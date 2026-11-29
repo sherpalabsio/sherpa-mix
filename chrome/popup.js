@@ -195,7 +195,7 @@ function renderFolderAdmin(folders) {
   const box = $("folder-list");
   box.replaceChildren();
   if (!folders.length) {
-    box.innerHTML = '<div class="empty">No folders yet. Add a video to make one.</div>';
+    box.innerHTML = '<div class="empty">No folders yet.</div>';
     return;
   }
   for (const f of folders) box.append(folderAdminRow(f));
@@ -210,6 +210,14 @@ async function folderChange(path, options) {
     loadFolderAdmin().catch(showError); // put the list back as the server has it
   }
 }
+
+$("create-folder").onsubmit = async (e) => {
+  e.preventDefault();
+  const name = $("create-folder-name").value.trim();
+  if (!name) return;
+  await folderChange("/folders", { method: "POST", body: JSON.stringify({ name }) });
+  if ($("error").hidden) $("create-folder-name").value = "";
+};
 
 let dragged = null;
 
