@@ -10,9 +10,16 @@ final class Store: ObservableObject {
     @Published private(set) var folders: [String] = []
     @Published private(set) var notes: [Note] = []
     @Published private(set) var phoneProgress: [Int: Int] = [:]
+    @Published private(set) var library: [LibFolder] = []
+    /// Music and audiobook folders kept on this phone. The rest stay on the server only.
+    @Published private(set) var onPhone: Set<Int> = Set(UserDefaults.standard.array(forKey: "libraryOnPhone") as? [Int] ?? [])
+    @Published private(set) var trackProgress: [Int: Int] = [:]
+    @Published private(set) var serverUsage: Usage?
     @Published var error: String?
+    /// The file in the player, never removed from under it.
+    var playingTrack: Int?
 
-    private struct Cache: Codable { var todo: [Item], listened: [Item], folders: [String], notes: [Note]? }
+    private struct Cache: Codable { var todo: [Item], listened: [Item], folders: [String], notes: [Note]?, library: [LibFolder]? }
     private struct Pending: Codable { var path: String, body: [String: String]?, method: String? }
 
     private var pending: [Pending] {
@@ -31,9 +38,10 @@ final class Store: ObservableObject {
             listened = cache.listened
             folders = cache.folders
             notes = cache.notes ?? []
+            library = cache.library ?? []
         }
-        Downloader.shared.onProgress = { [weak self] id, percent in self?.phoneProgress[id] = percent }
-        Downloader.shared.onDone = { [weak self] id, saved in self?.downloadDone(id, saved: saved) }
+        Downloader.shared.onProgress = { [weak self] key, percent in self?.progress(key, percent) }
+        Downloader.shared.onDone = { [weak self] key, saved in self?.downloadDone(key, saved: saved) }
     }
 
     // MARK: what the screens read
@@ -65,10 +73,39 @@ final class Store: ObservableObject {
         }
     }
 
-    var stored: (count: Int, bytes: Int64) {
-        let files = (try? FileManager.default.contentsOfDirectory(at: Files.audioDir, includingPropertiesForKeys: [.fileSizeKey])) ?? []
-        let bytes = files.reduce(Int64(0)) { $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
-        return (files.count, bytes)
+    func library(_ kind: String) -> [LibFolder] {
+        library.filter { $0.kind == kind }
+    }
+
+    func trackState(_ track: Track) -> RowState {
+        if Files.hasTrack(track) { return .onPhone }
+        if let percent = trackProgress[track.id] { return .phoneDownloading(percent) }
+        return .onServer
+    }
+
+    /// The mark on a folder: none when all its files are here, the download so far, or a cloud.
+    func folderState(_ folder: LibFolder) -> RowState {
+        guard onPhone.contains(folder.id) else { return .onServer }
+        let here = folder.tracks.filter(Files.hasTrack).count
+        guard here < folder.tracks.count else { return .onPhone }
+        let done = folder.tracks.reduce(0) { $0 + (Files.hasTrack($1) ? 100 : trackProgress[$1.id] ?? 0) }
+        return .phoneDownloading(done / max(folder.tracks.count, 1))
+    }
+
+    /// Bytes on this phone: videos, music, books.
+    var stored: Usage {
+        func size(_ dir: URL) -> [String: Int64] {
+            let files = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.fileSizeKey])) ?? []
+            return Dictionary(uniqueKeysWithValues: files.map {
+                ($0.lastPathComponent, Int64((try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0))
+            })
+        }
+        let library = size(Files.libraryDir)
+        func kind(_ k: String) -> Int64 {
+            self.library(k).flatMap(\.tracks).reduce(0) { $0 + (library["\($1.id)\($1.ext)"] ?? 0) }
+        }
+        let videos = size(Files.audioDir).values.reduce(0, +)
+        return Usage(videos: videos, music: kind("music"), books: kind("book"), free: nil)
     }
 
     // MARK: sync
@@ -92,42 +129,97 @@ final class Store: ObservableObject {
             async let t: [Item] = API.get("/items?list=todo")
             async let l: [Item] = API.get("/items?list=listened")
             async let n: [Note] = API.get("/notes")
-            let (newFolders, newTodo, newListened, newNotes) = try await (f, t, l, n)
+            async let b: [LibFolder] = API.get("/library")
+            let (newFolders, newTodo, newListened, newNotes, newLibrary) = try await (f, t, l, n, b)
             // A change made while this was loading isn't on the server yet; the next round picks it up.
             guard pending.count == unsent else { return }
             folders = newFolders.map(\.name)
             todo = newTodo
             listened = newListened
             notes = newNotes
+            library = newLibrary
             error = nil
             save()
         } catch {
             self.error = (error as? APIError)?.message ?? "Can't reach the server."
         }
+        serverUsage = try? await API.get("/usage")
         await startDownloads()
         await fetchThumbs()
         removeOldAudio()
+        removeOldTracks()
         await reportOnPhone()
     }
 
     private func save() {
-        try? JSONEncoder().encode(Cache(todo: todo, listened: listened, folders: folders, notes: notes)).write(to: Files.cache)
+        try? JSONEncoder().encode(Cache(todo: todo, listened: listened, folders: folders, notes: notes, library: library))
+            .write(to: Files.cache)
     }
 
     private func startDownloads() async {
-        let running = await Downloader.shared.activeIDs()
-        for item in todo where item.status == "ready" && !Files.hasAudio(item.id) && !running.contains(item.id) {
+        let running = await Downloader.shared.activeKeys()
+        for item in todo where item.status == "ready" && !Files.hasAudio(item.id) && !running.contains(Downloader.key(item)) {
             guard var req = try? API.request("/items/\(item.id)/audio") else { continue }
             req.allowsCellularAccess = Prefs.mobileData
-            Downloader.shared.start(item.id, request: req)
+            Downloader.shared.start(Downloader.key(item), request: req)
+        }
+        // Whole files only: music and audiobooks never play from the server.
+        for folder in library where onPhone.contains(folder.id) {
+            for track in folder.tracks where !Files.hasTrack(track) && !running.contains(Downloader.key(track)) {
+                guard var req = try? API.request("/library/tracks/\(track.id)/audio") else { continue }
+                req.allowsCellularAccess = Prefs.mobileData
+                Downloader.shared.start(Downloader.key(track), request: req)
+            }
         }
     }
 
-    private func downloadDone(_ id: Int, saved: Bool) {
+    private func progress(_ key: String, _ percent: Int) {
+        if let id = trackId(key) { trackProgress[id] = percent } else if let id = Int(key) { phoneProgress[id] = percent }
+    }
+
+    private func downloadDone(_ key: String, saved: Bool) {
+        if let id = trackId(key) {
+            trackProgress[id] = nil
+            objectWillChange.send()
+            return
+        }
+        guard let id = Int(key) else { return }
         phoneProgress[id] = nil
         guard saved else { return }
         objectWillChange.send()
         Task { await reportOnPhone() }
+    }
+
+    /// "t12.mp3" -> 12
+    private func trackId(_ key: String) -> Int? {
+        guard key.hasPrefix("t") else { return nil }
+        return Int(key.dropFirst().prefix { $0.isNumber })
+    }
+
+    /// Music and audiobook files go when their folder is no longer kept on the phone, or is gone.
+    private func removeOldTracks() {
+        let kept = Set(library.filter { onPhone.contains($0.id) }.flatMap(\.tracks).map { "\($0.id)\($0.ext)" })
+        let files = (try? FileManager.default.contentsOfDirectory(at: Files.libraryDir, includingPropertiesForKeys: nil)) ?? []
+        for file in files where !kept.contains(file.lastPathComponent) {
+            if let playing = playingTrack, file.deletingPathExtension().lastPathComponent == String(playing) { continue }
+            try? FileManager.default.removeItem(at: file)
+        }
+        objectWillChange.send()
+    }
+
+    func setOnPhone(_ folder: LibFolder, _ on: Bool) {
+        if on { onPhone.insert(folder.id) } else { onPhone.remove(folder.id) }
+        UserDefaults.standard.set(Array(onPhone), forKey: "libraryOnPhone")
+        if on {
+            Task { await startDownloads() }
+        } else {
+            Task {
+                // Stop what's still coming, then free the space.
+                let keys = Set(folder.tracks.map(Downloader.key))
+                for task in await Downloader.shared.session.allTasks where keys.contains(task.taskDescription ?? "") { task.cancel() }
+                removeOldTracks()
+            }
+        }
     }
 
     /// Tells the server which files made it, so the Chrome panel shows 📱.
@@ -190,6 +282,19 @@ final class Store: ObservableObject {
         Positions.clear(item.id)
         queue("/items/\(item.id)/listened")
         if Prefs.removeAfterDays == 0 { try? FileManager.default.removeItem(at: Files.audio(item.id)) }
+    }
+
+    func isListened(_ item: Item) -> Bool {
+        listened.contains { $0.id == item.id }
+    }
+
+    func markTodo(_ item: Item) {
+        guard let index = listened.firstIndex(where: { $0.id == item.id }) else { return }
+        var moved = listened.remove(at: index)
+        moved.list = "todo"
+        moved.listenedAt = nil
+        todo.append(moved)
+        queue("/items/\(item.id)/todo")
     }
 
     func delete(_ item: Item) {

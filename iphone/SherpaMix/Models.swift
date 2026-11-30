@@ -30,6 +30,37 @@ struct Note: Codable, Identifiable, Equatable {
     var text: String
 }
 
+/// An uploaded music or audiobook file.
+struct Track: Codable, Identifiable, Equatable {
+    let id: Int
+    let name: String
+    let ext: String
+    let sizeBytes: Int?
+    let durationSeconds: Int?
+}
+
+/// A music folder (album, playlist) or one audiobook, its files in play order.
+struct LibFolder: Codable, Identifiable, Equatable {
+    let id: Int
+    let kind: String   // "music" or "book"
+    let name: String
+    let tracks: [Track]
+
+    var isBook: Bool { kind == "book" }
+    var seconds: Int { tracks.reduce(0) { $0 + ($1.durationSeconds ?? 0) } }
+    var bytes: Int64 { tracks.reduce(0) { $0 + Int64($1.sizeBytes ?? 0) } }
+}
+
+/// Disk space used, in bytes.
+struct Usage: Codable {
+    let videos: Int64
+    let music: Int64
+    let books: Int64
+    let free: Int64?
+
+    var total: Int64 { videos + music + books }
+}
+
 struct Folder: Codable {
     let id: Int
     let name: String
@@ -84,22 +115,41 @@ enum Files {
     static let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     static let audioDir = docs.appendingPathComponent("audio", isDirectory: true)
     static let thumbDir = docs.appendingPathComponent("thumbs", isDirectory: true)
+    static let libraryDir = docs.appendingPathComponent("library", isDirectory: true)
     static let cache = docs.appendingPathComponent("lists.json")
 
     static func audio(_ id: Int) -> URL { audioDir.appendingPathComponent("\(id).m4a") }
     static func thumb(_ youtubeId: String) -> URL { thumbDir.appendingPathComponent("\(youtubeId).jpg") }
     static func hasAudio(_ id: Int) -> Bool { FileManager.default.fileExists(atPath: audio(id).path) }
+    static func track(_ track: Track) -> URL { libraryDir.appendingPathComponent("\(track.id)\(track.ext)") }
+    static func hasTrack(_ track: Track) -> Bool { FileManager.default.fileExists(atPath: self.track(track).path) }
 
     static func makeDirs() {
-        for dir in [audioDir, thumbDir] {
+        for dir in [audioDir, thumbDir, libraryDir] {
             try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         }
     }
 }
 
-/// Where you stopped in each video.
+/// Where you stopped in each video ("pos.12") and audiobook file ("pos.t12").
 enum Positions {
-    static func get(_ id: Int) -> Double { UserDefaults.standard.double(forKey: "pos.\(id)") }
-    static func set(_ id: Int, _ seconds: Double) { UserDefaults.standard.set(seconds, forKey: "pos.\(id)") }
+    static func get(_ id: Int) -> Double { get(key: "pos.\(id)") }
     static func clear(_ id: Int) { UserDefaults.standard.removeObject(forKey: "pos.\(id)") }
+    static func get(track id: Int) -> Double { get(key: "pos.t\(id)") }
+
+    static func get(key: String) -> Double { UserDefaults.standard.double(forKey: key) }
+    static func set(key: String, _ seconds: Double) { UserDefaults.standard.set(seconds, forKey: key) }
+    static func clear(key: String) { UserDefaults.standard.removeObject(forKey: key) }
+}
+
+/// The audiobook file you were last on, per book.
+enum Bookmarks {
+    static func get(_ folderId: Int) -> Int? { UserDefaults.standard.object(forKey: "book.\(folderId)") as? Int }
+    static func set(_ folderId: Int, _ trackId: Int) { UserDefaults.standard.set(trackId, forKey: "book.\(folderId)") }
+
+    /// The book you listened to last.
+    static var lastBook: Int? {
+        get { UserDefaults.standard.object(forKey: "lastBook") as? Int }
+        set { UserDefaults.standard.set(newValue, forKey: "lastBook") }
+    }
 }

@@ -46,20 +46,21 @@ struct SherpaMixApp: App {
     }
 }
 
-enum Tab { case todo, listened, notes, settings }
+enum Tab { case pods, music, books, notes, settings }
 
 struct RootView: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var player: Player
-    @State private var tab: Tab = Prefs.configured ? .todo : .settings
+    @State private var tab: Tab = Prefs.configured ? .pods : .settings
     @State private var showPlayer = false
     private let poll = Timer.publish(every: 20, on: .main, in: .common).autoconnect()
 
     var body: some View {
         VStack(spacing: 0) {
             switch tab {
-            case .todo: ListScreen(listened: false) { showPlayer = true }
-            case .listened: ListScreen(listened: true) { showPlayer = true }
+            case .pods: ListScreen { showPlayer = true }
+            case .music: LibraryScreen(kind: "music") { showPlayer = true }
+            case .books: LibraryScreen(kind: "book") { showPlayer = true }
             case .notes: NotesScreen { showPlayer = true }
             case .settings: SettingsView()
             }
@@ -71,18 +72,36 @@ struct RootView: View {
         .sheet(isPresented: $showPlayer) { PlayerView() }
         .onReceive(poll) { _ in Task { await store.sync() } }
         // A video deleted on the server (say, with its folder) leaves the player too.
-        .onReceive(store.$todo.combineLatest(store.$listened)) { todo, listened in
-            guard let id = player.current?.id, !(todo + listened).contains(where: { $0.id == id }) else { return }
-            player.stop(ifPlaying: id)
+        // Checked a moment later: moving a video between the lists changes them one at a time.
+        .onReceive(store.$todo.combineLatest(store.$listened)) { _, _ in
+            DispatchQueue.main.async {
+                guard let id = player.current?.id, !(store.todo + store.listened).contains(where: { $0.id == id }) else { return }
+                player.stop(ifPlaying: id)
+                showPlayer = false
+            }
+        }
+        // Same for a music or audiobook file deleted on the server.
+        .onReceive(store.$library) { library in
+            player.update(library)
+            guard let id = player.track?.id, !library.contains(where: { $0.tracks.contains { $0.id == id } }) else { return }
+            player.stop(ifPlayingTrack: id)
             showPlayer = false
         }
+        .onReceive(player.$track) { store.playingTrack = $0?.id }
         #if DEBUG
         .task {
-            // Screenshot helper: `-demo player` opens the first video in the player.
-            guard UserDefaults.standard.string(forKey: "demo") == "player" else { return }
+            // Screenshot helpers: `-demo player` opens the first video in the player, paused.
+            // `-demo books` / `-demo music` opens that tab; `-demo bookplayer` the first book file in the player.
+            let demo = UserDefaults.standard.string(forKey: "demo")
+            if demo == "books" || demo == "bookplayer" { tab = .books }
+            if demo == "music" { tab = .music }
             try? await Task.sleep(for: .seconds(3))
-            if let item = store.todo.first(where: { Files.hasAudio($0.id) }) {
-                player.play(item)
+            if demo == "player", let item = store.todo.first(where: { Files.hasAudio($0.id) }) {
+                player.open(item)
+                showPlayer = true
+            }
+            if demo == "bookplayer", let book = store.library("book").first, let track = book.tracks.first(where: Files.hasTrack) {
+                player.open(track, in: book)
                 showPlayer = true
             }
         }
@@ -95,8 +114,9 @@ struct TabBar: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            item("To listen", .todo)
-            item("Listened", .listened)
+            item("Pods", .pods)
+            item("Music", .music)
+            item("Books", .books)
             item("Notes", .notes)
             item("Settings", .settings)
         }

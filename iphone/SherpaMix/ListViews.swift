@@ -48,9 +48,9 @@ struct ItemRow: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            // On the phone is the normal case, so it gets no mark.
-            if listened || store.state(item) != .onPhone {
-                Badge(state: listened ? nil : store.state(item))
+            // On the phone is the normal case, and Listened needs no mark either.
+            if !listened && store.state(item) != .onPhone {
+                Badge(state: store.state(item))
             }
         }
         .padding(.vertical, 8)
@@ -61,14 +61,11 @@ struct ItemRow: View {
 
 /// The round status mark on the right of a row.
 struct Badge: View {
-    let state: RowState?   // nil: listened
+    let state: RowState
 
     var body: some View {
         ZStack {
             switch state {
-            case nil:
-                Circle().stroke(Theme.ink, lineWidth: 2)
-                Image(systemName: "checkmark").font(.system(size: 11, weight: .bold))
             case .onPhone:
                 Circle().fill(Theme.ink)
                 Image(systemName: "checkmark").font(.system(size: 12, weight: .heavy)).foregroundStyle(.white)
@@ -92,7 +89,6 @@ struct Badge: View {
 
     private var label: String {
         switch state {
-        case nil: "Listened"
         case .onPhone: "On phone"
         case .phoneDownloading, .serverDownloading: "Downloading"
         case .onServer, .waiting: "Still on the server"
@@ -118,18 +114,19 @@ struct ProgressLine: View {
     }
 }
 
-/// To listen and Listened share this screen.
+/// Pods: what's left to listen to, with the listened ones folded away at the bottom.
 struct ListScreen: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var player: Player
     @AppStorage("folder") private var folder = "All"
-    let listened: Bool
+    @AppStorage("showListened") private var showListened = false
     var openPlayer: () -> Void
 
     var body: some View {
-        let items = listened ? store.listened(in: shownFolder) : store.todo(in: shownFolder)
+        let items = store.todo(in: shownFolder)
+        let listened = store.listened(in: shownFolder)
         VStack(spacing: 0) {
-            Header(title: listened ? "Listened" : "To listen")
+            Header(title: "Pods")
             FolderTabs(folders: store.folders, selected: $folder)
             if let error = store.error {
                 Text(error).font(Theme.text(11, .semibold)).foregroundStyle(Theme.soft)
@@ -137,38 +134,64 @@ struct ListScreen: View {
             }
             List {
                 ForEach(items) { item in
-                    ItemRow(item: item, listened: listened)
+                    row(item, listened: false)
                         .padding(.bottom, item.id == lastPinned(items) ? 18 : 0)
-                        .onTapGesture { tap(item) }
-                        .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                            Button { store.setPinned(item, !item.pinned) } label: {
-                                Label(item.pinned ? "Unpin" : "Pin", systemImage: item.pinned ? "pin.slash" : "pin")
-                            }
-                            .tint(Theme.ink)
-                        }
-                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            Button(role: .destructive) {
-                                player.stop(ifPlaying: item.id)
-                                store.delete(item)
-                            } label: { Label("Delete", systemImage: "trash") }
-                        }
-                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
-                        .listRowSeparator(.hidden)
-                        .listRowBackground(Color.clear)
                 }
                 if items.isEmpty {
-                    Text(listened ? "Nothing listened yet." : "Nothing to listen to.")
+                    Text("Nothing to listen to.")
                         .font(Theme.text(11, .semibold)).tracking(2).textCase(.uppercase)
                         .foregroundStyle(Theme.grey)
                         .padding(.top, 24)
                         .listRowSeparator(.hidden)
                         .listRowBackground(Color.clear)
                 }
+                if !listened.isEmpty {
+                    Button { withAnimation { showListened.toggle() } } label: {
+                        HStack {
+                            Text("Listened · \(listened.count)")
+                                .font(Theme.text(10, .bold)).tracking(2.5).textCase(.uppercase)
+                            Spacer()
+                            Image(systemName: "chevron.down").font(.system(size: 12, weight: .bold))
+                                .rotationEffect(.degrees(showListened ? 180 : 0))
+                        }
+                        .foregroundStyle(Theme.ink)
+                        .frame(height: 48)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 14)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+                    if showListened {
+                        ForEach(listened) { item in row(item, listened: true) }
+                    }
+                }
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .refreshable { await store.sync() }
         }
+    }
+
+    private func row(_ item: Item, listened: Bool) -> some View {
+        ItemRow(item: item, listened: listened)
+            .onTapGesture { tap(item) }
+            .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                Button { store.setPinned(item, !item.pinned) } label: {
+                    Label(item.pinned ? "Unpin" : "Pin", systemImage: item.pinned ? "pin.slash" : "pin")
+                }
+                .tint(Theme.ink)
+            }
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                Button(role: .destructive) {
+                    player.stop(ifPlaying: item.id)
+                    store.delete(item)
+                } label: { Label("Delete", systemImage: "trash") }
+            }
+            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
     }
 
     /// The pinned section ends with a gap, when there are unpinned videos below it.
@@ -184,7 +207,7 @@ struct ListScreen: View {
 
     private func tap(_ item: Item) {
         guard Files.hasAudio(item.id) else { return }
-        player.play(item)
+        player.open(item)
         openPlayer()
     }
 }

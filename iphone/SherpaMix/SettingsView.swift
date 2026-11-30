@@ -39,12 +39,7 @@ struct SettingsView: View {
 
                     VStack(alignment: .leading, spacing: 0) {
                         SpacedLabel(text: "On this phone", size: 10).padding(.bottom, 6)
-                        row {
-                            Text("Stored").font(Theme.text(14, .semibold))
-                            Spacer()
-                            Text("\(store.stored.count) videos · \(ByteCountFormatter.string(fromByteCount: store.stored.bytes, countStyle: .file))")
-                                .font(Theme.text(13)).foregroundStyle(Theme.soft)
-                        }
+                        usage(store.stored)
                         row {
                             Toggle(isOn: $mobileData) { Text("Download on mobile data").font(Theme.text(14, .semibold)) }
                                 .toggleStyle(InkToggleStyle())
@@ -60,6 +55,13 @@ struct SettingsView: View {
                         .padding(.vertical, 12)
                         .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
                     }
+
+                    if let server = store.serverUsage {
+                        VStack(alignment: .leading, spacing: 0) {
+                            SpacedLabel(text: "On the server", size: 10).padding(.bottom, 6)
+                            usage(server)
+                        }
+                    }
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 18)
@@ -73,6 +75,25 @@ struct SettingsView: View {
         }
         .onChange(of: server) { saved = false }
         .onChange(of: token) { saved = false }
+    }
+
+    private func usage(_ usage: Usage) -> some View {
+        VStack(spacing: 0) {
+            amount("Pods", usage.videos)
+            amount("Music", usage.music)
+            amount("Books", usage.books)
+            amount("Total", usage.total, bold: true)
+            if let free = usage.free { amount("Free", free) }
+        }
+    }
+
+    private func amount(_ label: String, _ bytes: Int64, bold: Bool = false) -> some View {
+        row {
+            Text(label).font(Theme.text(14, .semibold))
+            Spacer()
+            Text(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
+                .font(Theme.text(13, bold ? .bold : .medium)).foregroundStyle(bold ? Theme.ink : Theme.soft)
+        }
     }
 
     private func field(_ label: String, @ViewBuilder input: () -> some View) -> some View {

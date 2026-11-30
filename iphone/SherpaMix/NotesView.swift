@@ -69,7 +69,7 @@ struct NotesScreen: View {
 
     private func play(_ item: Item, from note: Note) {
         guard Files.hasAudio(item.id) else { return }
-        player.play(item)
+        player.open(item)
         player.seek(to: Double(note.atSeconds))
         openPlayer()
     }

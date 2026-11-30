@@ -42,12 +42,11 @@ struct PlayerView: View {
                         Text("Move to folder").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(BlockButtonStyle(filled: false))
+                    let listened = store.isListened(item)
                     Button("Listened") {
-                        player.stop(ifPlaying: item.id)
-                        store.markListened(item)
-                        dismiss()
+                        if listened { store.markTodo(item) } else { store.markListened(item) }
                     }
-                    .buttonStyle(BlockButtonStyle())
+                    .buttonStyle(BlockButtonStyle(filled: listened))
                 }
                 .padding(.horizontal, 20)
 
@@ -97,6 +96,8 @@ struct PlayerView: View {
             .padding(.bottom, 16)
             .background(Theme.background.ignoresSafeArea())
             .sheet(item: $noteBox) { box in NoteSheet(item: item, box: box) }
+        } else if player.track != nil {
+            TrackPlayerView()
         } else {
             Color.clear.onAppear { dismiss() }
         }
@@ -316,11 +317,15 @@ struct MiniPlayer: View {
     let open: () -> Void
 
     var body: some View {
-        if let item = player.current {
+        if player.current != nil || player.track != nil {
             HStack(spacing: 12) {
-                Thumb(item: item).frame(width: 40, height: 40).clipShape(Circle())
+                Group {
+                    if let item = player.current { Thumb(item: item) } else { FolderArt(isBook: player.trackFolder?.isBook ?? false, size: 14) }
+                }
+                .frame(width: 40, height: 40).clipShape(Circle())
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(item.displayTitle).font(Theme.text(13, .semibold)).foregroundStyle(.white).lineLimit(1)
+                    Text(player.current?.displayTitle ?? player.track?.name ?? "")
+                        .font(Theme.text(13, .semibold)).foregroundStyle(.white).lineLimit(1)
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {
                             Rectangle().fill(.white.opacity(0.2))
