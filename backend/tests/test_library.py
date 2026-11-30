@@ -64,3 +64,10 @@ def test_delete_folder_removes_files(client):
     upload(client, book, "a.mp3")
     assert client.delete(f"/library/folders/{book}", headers=AUTH).json() == []
     assert list(db.library_dir().iterdir()) == []
+
+
+def test_usage(client):
+    upload(client, folder(client), "a.mp3", b"12345")
+    usage = client.get("/usage", headers=AUTH).json()
+    assert (usage["books"], usage["music"], usage["total"]) == (5, 0, 5)
+    assert usage["free"] > 0

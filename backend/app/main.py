@@ -1,5 +1,6 @@
 import os
 import re
+import shutil
 from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import urlparse
@@ -367,6 +368,20 @@ def edit_note(note_id: str, body: EditNote) -> dict:
 def delete_note(note_id: str) -> None:
     with db.session() as conn:
         conn.execute("delete from notes where id = ?", (note_id,))
+
+
+@api.get("/usage")
+def usage() -> dict:
+    """Bytes used on the server by videos, music and audiobooks, and what's left on its disk."""
+    with db.session() as conn:
+        kinds = dict(conn.execute(
+            "select lib_folders.kind, coalesce(sum(tracks.size_bytes), 0) from tracks"
+            " join lib_folders on lib_folders.id = tracks.folder_id group by lib_folders.kind"
+        ).fetchall())
+    videos = sum(f.stat().st_size for f in db.audio_dir().iterdir() if f.is_file())
+    music, books = kinds.get("music", 0), kinds.get("book", 0)
+    return {"videos": videos, "music": music, "books": books, "total": videos + music + books,
+            "free": shutil.disk_usage(db.data_dir()).free}
 
 
 UPLOAD_PAGE = Path(__file__).parent / "upload.html"
