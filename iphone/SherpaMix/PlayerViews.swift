@@ -265,31 +265,18 @@ struct NoteSheet: View {
     }
 }
 
-/// The standard iPhone wheel for the note time: minutes and seconds, hours too for long videos.
+/// The standard iPhone wheel for the note time: one wheel with every second of the video.
 struct TimeWheel: View {
     @Binding var seconds: Int
     let limit: Int
 
     var body: some View {
         let cap = limit == Int.max ? 3599 : max(limit, 0)   // length unknown: up to an hour
-        let hours = cap >= 3600
-        HStack(spacing: 0) {
-            if hours { column(0...(cap / 3600), "h", part: 3600, wrap: Int.max) }
-            column(0...(hours ? 59 : cap / 60), "min", part: 60, wrap: hours ? 60 : Int.max)
-            column(0...59, "sec", part: 1, wrap: 60)
-        }
-        .frame(height: 190)
-    }
-
-    /// One wheel: the value is (seconds / part) % wrap; changing it keeps the other parts.
-    private func column(_ range: ClosedRange<Int>, _ unit: String, part: Int, wrap: Int) -> some View {
-        let value = Binding<Int>(
-            get: { (seconds / part) % wrap },
-            set: { seconds = min(seconds - (seconds / part) % wrap * part + $0 * part, limit) })
-        return Picker(unit, selection: value) {
-            ForEach(range, id: \.self) { Text("\($0) \(unit)").font(Theme.text(19)).tag($0) }
+        Picker("Note time", selection: $seconds) {
+            ForEach(0...cap, id: \.self) { Text(Fmt.clock(Double($0))).font(Theme.text(19)).monospacedDigit().tag($0) }
         }
         .pickerStyle(.wheel)
+        .frame(height: 190)
     }
 }
 
