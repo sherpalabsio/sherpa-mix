@@ -170,7 +170,7 @@ struct VideoNotes: View {
 }
 
 /// Write or change a note. Playback pauses while it's open.
-/// Hold the time and slide: a small wheel opens beside the finger, up goes back in seconds.
+/// Slide the ruler under the time to move it by seconds.
 struct NoteSheet: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var player: Player
@@ -178,8 +178,6 @@ struct NoteSheet: View {
     let item: Item
     let note: Note?
     @State private var seconds: Int
-    @State private var dragStart: Int?
-    @State private var finger: CGPoint?
     @State private var text: String
     @State private var wasPlaying = false
     @FocusState private var focused: Bool
@@ -207,22 +205,6 @@ struct NoteSheet: View {
                 Spacer()
                 SpacedLabel(text: "Note at \(Fmt.clock(Double(seconds)))")
                     .frame(height: 44)
-                    .contentShape(Rectangle())
-                    .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("noteBox"))
-                        .onChanged { drag in
-                            let start = dragStart ?? seconds
-                            dragStart = start
-                            finger = drag.location
-                            let limit = item.durationSeconds ?? Int.max
-                            seconds = min(max(start + Int(drag.translation.height / 14), 0), limit)
-                        }
-                        .onEnded { _ in
-                            dragStart = nil
-                            finger = nil
-                        })
-                    .accessibilityAdjustableAction { direction in
-                        seconds = max(0, seconds + (direction == .increment ? 1 : -1))
-                    }
                 Spacer()
                 Button("SAVE") {
                     if let note { store.editNote(note, at: seconds, text: text) } else { store.addNote(item, at: seconds, text: text) }
@@ -233,6 +215,7 @@ struct NoteSheet: View {
                 .background(Theme.ink)
                 .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
+            TimeRuler(seconds: $seconds, limit: item.durationSeconds ?? Int.max)
             TextField("", text: $text, axis: .vertical)
                 .accessibilityLabel("Note")
                 .lineLimit(3, reservesSpace: true)
@@ -251,16 +234,7 @@ struct NoteSheet: View {
         .padding(.horizontal, 20)
         .padding(.top, 14)
         .frame(maxHeight: .infinity, alignment: .top)
-        .overlay {
-            if let finger {
-                // Beside the finger, not under it, so the time stays in sight.
-                TimeWheel(seconds: seconds, limit: item.durationSeconds ?? Int.max)
-                    .position(x: max(finger.x - 90, 50), y: max(finger.y, 76))
-                    .allowsHitTesting(false)
-            }
-        }
-        .coordinateSpace(name: "noteBox")
-        .presentationDetents([.height(note == nil ? 190 : 250)])
+        .presentationDetents([.height(note == nil ? 230 : 290)])
         .presentationDragIndicator(.visible)
         .background(Color.white)
         .onAppear {
@@ -274,28 +248,46 @@ struct NoteSheet: View {
     }
 }
 
-/// The small wheel shown while sliding the note time: the chosen second in the middle,
-/// later ones above and earlier ones below, so sliding up rolls back.
-struct TimeWheel: View {
-    let seconds: Int
+/// A thin strip of second marks under the note time. Slide it sideways: left goes later, right earlier.
+struct TimeRuler: View {
+    @Binding var seconds: Int
     let limit: Int
+    @State private var exact: Double?   // the time under the centre line while sliding, between whole seconds too
+    @State private var start = 0
+
+    private let gap: Double = 8   // points per second
 
     var body: some View {
-        VStack(spacing: 0) {
-            ForEach([2, 1, 0, -1, -2], id: \.self) { offset in
-                let value = seconds + offset
-                Text(value >= 0 && value <= limit ? Fmt.clock(Double(value)) : " ")
-                    .font(Theme.text(offset == 0 ? 17 : 14, offset == 0 ? .bold : .medium))
-                    .foregroundStyle(Theme.ink)
-                    .opacity([1, 0.5, 0.25][abs(offset)])
-                    .monospacedDigit()
-                    .frame(height: 26)
+        Canvas { ctx, size in
+            let now = exact ?? Double(seconds)
+            let mid = size.width / 2
+            let span = Int(mid / gap) + 1
+            for v in (Int(now) - span)...(Int(now) + span + 1) where v >= 0 && v <= limit {
+                let x = mid + (Double(v) - now) * gap
+                let h: Double = v % 10 == 0 ? 14 : v % 5 == 0 ? 10 : 6
+                ctx.fill(Path(CGRect(x: x - 0.5, y: size.height - h, width: 1, height: h)), with: .color(Theme.grey))
             }
+            ctx.fill(Path(CGRect(x: mid - 1, y: 0, width: 2, height: size.height)), with: .color(Theme.ink))
         }
-        .frame(width: 76)
-        .padding(.vertical, 4)
-        .background(RoundedRectangle(cornerRadius: 10).fill(.white).shadow(color: .black.opacity(0.18), radius: 10, y: 4))
-        .overlay(Rectangle().fill(Theme.line).frame(height: 26).opacity(0.6).allowsHitTesting(false).blendMode(.multiply))
+        .frame(height: 24)
+        .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.25),
+                                     .init(color: .black, location: 0.75), .init(color: .clear, location: 1)],
+                             startPoint: .leading, endPoint: .trailing))
+        .contentShape(Rectangle())
+        .gesture(DragGesture(minimumDistance: 0)
+            .onChanged { drag in
+                if exact == nil { start = seconds }
+                let value = min(max(Double(start) - drag.translation.width / gap, 0), Double(limit))
+                exact = value
+                seconds = Int(value.rounded())
+            }
+            .onEnded { _ in exact = nil })
+        .accessibilityElement()
+        .accessibilityLabel("Note time")
+        .accessibilityValue(Fmt.clock(Double(seconds)))
+        .accessibilityAdjustableAction { direction in
+            seconds = min(max(seconds + (direction == .increment ? 1 : -1), 0), limit)
+        }
     }
 }
 
