@@ -46,12 +46,12 @@ struct SherpaMixApp: App {
     }
 }
 
-enum Tab { case pods, music, books, notes, settings }
+enum Tab: String { case pods, music, books, notes, settings }
 
 struct RootView: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var player: Player
-    @State private var tab: Tab = Prefs.configured ? .pods : .settings
+    @AppStorage("tab") private var tab: Tab = .pods
     @State private var showPlayer = false
     private let poll = Timer.publish(every: 20, on: .main, in: .common).autoconnect()
 
@@ -69,6 +69,7 @@ struct RootView: View {
         }
         .background(Theme.background.ignoresSafeArea())
         .preferredColorScheme(.light)
+        .onAppear { if !Prefs.configured { tab = .settings } }
         .sheet(isPresented: $showPlayer) { PlayerView() }
         .onReceive(poll) { _ in Task { await store.sync() } }
         // A video deleted on the server (say, with its folder) leaves the player too.
@@ -111,6 +112,7 @@ struct RootView: View {
 
 struct TabBar: View {
     @Binding var tab: Tab
+    private let libraryKind: [Tab: String] = [.music: "music", .books: "book"]
 
     var body: some View {
         HStack(spacing: 0) {
@@ -126,7 +128,13 @@ struct TabBar: View {
     }
 
     private func item(_ label: String, _ value: Tab) -> some View {
-        Button { tab = value } label: {
+        Button {
+            // Tapping the open tab again goes back to its top, like the back button.
+            if tab == value, let kind = libraryKind[value] {
+                UserDefaults.standard.set(0, forKey: "openFolder.\(kind)")
+            }
+            tab = value
+        } label: {
             VStack(spacing: 6) {
                 Text(label.uppercased())
                     .font(Theme.text(9, tab == value ? .bold : .semibold))
