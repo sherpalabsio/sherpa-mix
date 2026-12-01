@@ -4,6 +4,7 @@ import UIKit
 
 /// Plays one video, music file or audiobook file at a time, remembers where you stopped,
 /// and shows on the lock screen with 10-second skips.
+/// Music always starts from the top; videos and audiobooks pick up where you stopped.
 /// Videos and music stop at the end of the file. An audiobook goes on to its next file, never to another book.
 @MainActor
 final class Player: ObservableObject {
@@ -43,7 +44,7 @@ final class Player: ObservableObject {
     func open(_ track: Track, in folder: LibFolder) {
         trackFolder = folder
         guard self.track?.id != track.id else { return }
-        load(Files.track(track), key: "pos.t\(track.id)", duration: track.durationSeconds,
+        load(Files.track(track), key: folder.isBook ? "pos.t\(track.id)" : nil, duration: track.durationSeconds,
              mode: folder.isBook ? .spokenAudio : .default)
         self.track = track
         if folder.isBook {
@@ -107,6 +108,11 @@ final class Player: ObservableObject {
         }
         isPlaying.toggle()
         updateNowPlaying()
+    }
+
+    /// Starts playing, if it isn't already.
+    func play() {
+        if !isPlaying { toggle() }
     }
 
     func skip(_ seconds: Double) { seek(to: time + seconds) }

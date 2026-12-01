@@ -163,6 +163,7 @@ struct ContinueCard: View {
             .onTapGesture {
                 guard ready else { return }
                 player.open(track, in: book)
+                player.play()
                 openPlayer()
             }
         }
@@ -238,6 +239,7 @@ struct FolderScreen: View {
     private func play(_ track: Track) {
         guard Files.hasTrack(track) else { return }
         player.open(track, in: folder)
+        player.play()
         openPlayer()
     }
 }
@@ -266,7 +268,7 @@ struct TrackRow: View {
                     .font(Theme.text(13, current ? .bold : .semibold))
                     .foregroundStyle(state == .onPhone ? Theme.ink : Theme.grey)
                     .lineLimit(1)
-                if let total = track.durationSeconds, total > 0, Positions.get(track: track.id) > 0 {
+                if isBook, let total = track.durationSeconds, total > 0, Positions.get(track: track.id) > 0 {
                     ProgressLine(fraction: Positions.get(track: track.id) / Double(total), height: 3)
                 }
             }
