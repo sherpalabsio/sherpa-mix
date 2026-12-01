@@ -204,7 +204,8 @@ struct NoteSheet: View {
                     .font(Theme.text(10, .bold)).tracking(2.5).foregroundStyle(Theme.soft)
                     .frame(height: 44)
                 Spacer()
-                SpacedLabel(text: "Note at \(Fmt.clock(Double(seconds)))")
+                Text("NOTE AT \(Fmt.clock(Double(seconds)))")
+                    .font(Theme.text(11, .bold)).tracking(3).foregroundStyle(Theme.ink)
                     .frame(height: 44)
                 Spacer()
                 Button("SAVE") {
@@ -235,7 +236,7 @@ struct NoteSheet: View {
         .padding(.horizontal, 20)
         .padding(.top, 14)
         .frame(maxHeight: .infinity, alignment: .top)
-        .presentationDetents([.height(note == nil ? 240 : 300)])
+        .presentationDetents([.height(note == nil ? 217 : 274)])
         .presentationDragIndicator(.visible)
         .background(Color.white)
         .onAppear {
