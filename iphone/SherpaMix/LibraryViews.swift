@@ -221,7 +221,7 @@ struct FolderScreen: View {
 
             List {
                 ForEach(Array(folder.tracks.enumerated()), id: \.element.id) { index, track in
-                    TrackRow(number: index + 1, track: track, isBook: folder.isBook, current: player.track?.id == track.id)
+                    TrackRow(number: index + 1, track: track, lastPlayed: folder.isBook && Bookmarks.get(folder.id) == track.id, current: player.track?.id == track.id)
                         .onTapGesture { play(track) }
                         .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                         .listRowSeparator(.hidden)
@@ -248,7 +248,8 @@ struct TrackRow: View {
     @EnvironmentObject var store: Store
     let number: Int
     let track: Track
-    let isBook: Bool
+    /// The book file you were last on: the only one that shows how far in you are.
+    let lastPlayed: Bool
     let current: Bool
 
     var body: some View {
@@ -268,7 +269,7 @@ struct TrackRow: View {
                     .font(Theme.text(13, current ? .bold : .semibold))
                     .foregroundStyle(state == .onPhone ? Theme.ink : Theme.grey)
                     .lineLimit(1)
-                if isBook, let total = track.durationSeconds, total > 0, Positions.get(track: track.id) > 0 {
+                if lastPlayed, let total = track.durationSeconds, total > 0, Positions.get(track: track.id) > 0 {
                     ProgressLine(fraction: Positions.get(track: track.id) / Double(total), height: 3)
                 }
             }
