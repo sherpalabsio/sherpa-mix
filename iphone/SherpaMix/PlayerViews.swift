@@ -170,7 +170,7 @@ struct VideoNotes: View {
 }
 
 /// Write or change a note. Playback pauses while it's open.
-/// Slide the ruler under the time to move it by seconds.
+/// Tap the time to change it on the standard wheel; tap the text to get the keyboard back.
 struct NoteSheet: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var player: Player
@@ -181,6 +181,7 @@ struct NoteSheet: View {
     @State private var text: String
     @State private var wasPlaying = false
     @FocusState private var focused: Bool
+    @State private var showWheel = false
 
     init(item: Item, box: NoteBox) {
         self.item = item
@@ -203,8 +204,21 @@ struct NoteSheet: View {
                     .font(Theme.text(10, .bold)).tracking(2.5).foregroundStyle(Theme.soft)
                     .frame(height: 44)
                 Spacer()
-                SpacedLabel(text: "Note at \(Fmt.clock(Double(seconds)))")
-                    .frame(height: 44)
+                HStack(spacing: 10) {
+                    Text("NOTE AT").font(Theme.text(11, .bold)).tracking(3).foregroundStyle(Theme.ink)
+                    Button {
+                        focused = false
+                        showWheel.toggle()
+                    } label: {
+                        Text(Fmt.clock(Double(seconds)))
+                            .font(Theme.text(15, .semibold)).monospacedDigit()
+                            .foregroundStyle(Theme.ink)
+                            .padding(.horizontal, 12).frame(height: 34)
+                            .background(RoundedRectangle(cornerRadius: 8).fill(Color(white: 0.937)))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Note time \(Fmt.clock(Double(seconds)))")
+                }
                 Spacer()
                 Button("SAVE") {
                     if let note { store.editNote(note, at: seconds, text: text) } else { store.addNote(item, at: seconds, text: text) }
@@ -215,7 +229,6 @@ struct NoteSheet: View {
                 .background(Theme.ink)
                 .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
-            TimeRuler(seconds: $seconds, limit: item.durationSeconds ?? Int.max)
             TextField("", text: $text, axis: .vertical)
                 .accessibilityLabel("Note")
                 .lineLimit(3, reservesSpace: true)
@@ -223,6 +236,9 @@ struct NoteSheet: View {
                 .focused($focused)
                 .padding(.horizontal, 12).padding(.vertical, 10)
                 .overlay(Rectangle().stroke(Theme.ink, lineWidth: 2))
+            if showWheel {
+                TimeWheel(seconds: $seconds, limit: item.durationSeconds ?? Int.max)
+            }
             if let note {
                 Button("Delete note") {
                     store.deleteNote(note)
@@ -234,7 +250,7 @@ struct NoteSheet: View {
         .padding(.horizontal, 20)
         .padding(.top, 14)
         .frame(maxHeight: .infinity, alignment: .top)
-        .presentationDetents([.height(note == nil ? 230 : 290)])
+        .presentationDetents([.height((note == nil ? 190 : 250) + (showWheel ? 200 : 0))])
         .presentationDragIndicator(.visible)
         .background(Color.white)
         .onAppear {
@@ -242,52 +258,38 @@ struct NoteSheet: View {
             if wasPlaying { player.toggle() }
             focused = true
         }
+        .onChange(of: focused) { if focused { showWheel = false } }
         .onDisappear {
             if wasPlaying && !player.isPlaying { player.toggle() }
         }
     }
 }
 
-/// A thin strip of second marks under the note time. Slide it sideways: left goes later, right earlier.
-struct TimeRuler: View {
+/// The standard iPhone wheel for the note time: minutes and seconds, hours too for long videos.
+struct TimeWheel: View {
     @Binding var seconds: Int
     let limit: Int
-    @State private var exact: Double?   // the time under the centre line while sliding, between whole seconds too
-    @State private var start = 0
-
-    private let gap: Double = 8   // points per second
 
     var body: some View {
-        Canvas { ctx, size in
-            let now = exact ?? Double(seconds)
-            let mid = size.width / 2
-            let span = Int(mid / gap) + 1
-            for v in (Int(now) - span)...(Int(now) + span + 1) where v >= 0 && v <= limit {
-                let x = mid + (Double(v) - now) * gap
-                let h: Double = v % 10 == 0 ? 14 : v % 5 == 0 ? 10 : 6
-                ctx.fill(Path(CGRect(x: x - 0.5, y: size.height - h, width: 1, height: h)), with: .color(Theme.grey))
-            }
-            ctx.fill(Path(CGRect(x: mid - 1, y: 0, width: 2, height: size.height)), with: .color(Theme.ink))
+        let cap = limit == Int.max ? 3599 : max(limit, 0)   // length unknown: up to an hour
+        let hours = cap >= 3600
+        HStack(spacing: 0) {
+            if hours { column(0...(cap / 3600), "h", part: 3600, wrap: Int.max) }
+            column(0...(hours ? 59 : cap / 60), "min", part: 60, wrap: hours ? 60 : Int.max)
+            column(0...59, "sec", part: 1, wrap: 60)
         }
-        .frame(height: 24)
-        .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.25),
-                                     .init(color: .black, location: 0.75), .init(color: .clear, location: 1)],
-                             startPoint: .leading, endPoint: .trailing))
-        .contentShape(Rectangle())
-        .gesture(DragGesture(minimumDistance: 0)
-            .onChanged { drag in
-                if exact == nil { start = seconds }
-                let value = min(max(Double(start) - drag.translation.width / gap, 0), Double(limit))
-                exact = value
-                seconds = Int(value.rounded())
-            }
-            .onEnded { _ in exact = nil })
-        .accessibilityElement()
-        .accessibilityLabel("Note time")
-        .accessibilityValue(Fmt.clock(Double(seconds)))
-        .accessibilityAdjustableAction { direction in
-            seconds = min(max(seconds + (direction == .increment ? 1 : -1), 0), limit)
+        .frame(height: 190)
+    }
+
+    /// One wheel: the value is (seconds / part) % wrap; changing it keeps the other parts.
+    private func column(_ range: ClosedRange<Int>, _ unit: String, part: Int, wrap: Int) -> some View {
+        let value = Binding<Int>(
+            get: { (seconds / part) % wrap },
+            set: { seconds = min(seconds - (seconds / part) % wrap * part + $0 * part, limit) })
+        return Picker(unit, selection: value) {
+            ForEach(range, id: \.self) { Text("\($0) \(unit)").font(Theme.text(19)).tag($0) }
         }
+        .pickerStyle(.wheel)
     }
 }
 
