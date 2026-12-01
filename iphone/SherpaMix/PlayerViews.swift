@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Full player. Swipe down to close.
 struct PlayerView: View {
@@ -170,7 +171,7 @@ struct VideoNotes: View {
 }
 
 /// Write or change a note. Playback pauses while it's open.
-/// Tap the time to change it on the standard wheel; tap the text to get the keyboard back.
+/// Slide the ruler under the time to move it by seconds.
 struct NoteSheet: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var player: Player
@@ -181,7 +182,6 @@ struct NoteSheet: View {
     @State private var text: String
     @State private var wasPlaying = false
     @FocusState private var focused: Bool
-    @State private var showWheel = false
 
     init(item: Item, box: NoteBox) {
         self.item = item
@@ -204,21 +204,8 @@ struct NoteSheet: View {
                     .font(Theme.text(10, .bold)).tracking(2.5).foregroundStyle(Theme.soft)
                     .frame(height: 44)
                 Spacer()
-                HStack(spacing: 10) {
-                    Text("NOTE AT").font(Theme.text(11, .bold)).tracking(3).foregroundStyle(Theme.ink)
-                    Button {
-                        focused = false
-                        showWheel.toggle()
-                    } label: {
-                        Text(Fmt.clock(Double(seconds)))
-                            .font(Theme.text(15, .semibold)).monospacedDigit()
-                            .foregroundStyle(Theme.ink)
-                            .padding(.horizontal, 12).frame(height: 34)
-                            .background(RoundedRectangle(cornerRadius: 8).fill(Color(white: 0.937)))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Note time \(Fmt.clock(Double(seconds)))")
-                }
+                SpacedLabel(text: "Note at \(Fmt.clock(Double(seconds)))")
+                    .frame(height: 44)
                 Spacer()
                 Button("SAVE") {
                     if let note { store.editNote(note, at: seconds, text: text) } else { store.addNote(item, at: seconds, text: text) }
@@ -229,6 +216,7 @@ struct NoteSheet: View {
                 .background(Theme.ink)
                 .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
+            TimeRuler(seconds: $seconds, limit: item.durationSeconds ?? Int.max)
             TextField("", text: $text, axis: .vertical)
                 .accessibilityLabel("Note")
                 .lineLimit(3, reservesSpace: true)
@@ -236,9 +224,6 @@ struct NoteSheet: View {
                 .focused($focused)
                 .padding(.horizontal, 12).padding(.vertical, 10)
                 .overlay(Rectangle().stroke(Theme.ink, lineWidth: 2))
-            if showWheel {
-                TimeWheel(seconds: $seconds, limit: item.durationSeconds ?? Int.max)
-            }
             if let note {
                 Button("Delete note") {
                     store.deleteNote(note)
@@ -250,7 +235,7 @@ struct NoteSheet: View {
         .padding(.horizontal, 20)
         .padding(.top, 14)
         .frame(maxHeight: .infinity, alignment: .top)
-        .presentationDetents([.height((note == nil ? 190 : 250) + (showWheel ? 200 : 0))])
+        .presentationDetents([.height(note == nil ? 240 : 300)])
         .presentationDragIndicator(.visible)
         .background(Color.white)
         .onAppear {
@@ -258,25 +243,99 @@ struct NoteSheet: View {
             if wasPlaying { player.toggle() }
             focused = true
         }
-        .onChange(of: focused) { if focused { showWheel = false } }
         .onDisappear {
             if wasPlaying && !player.isPlaying { player.toggle() }
         }
     }
 }
 
-/// The standard iPhone wheel for the note time: one wheel with every second of the video.
-struct TimeWheel: View {
+/// A thin strip of second marks under the note time, that rolls like a wheel.
+/// Slide it sideways (left goes later, right earlier), flick it to keep it rolling.
+/// It clicks on each second and settles on a whole one.
+struct TimeRuler: View {
     @Binding var seconds: Int
     let limit: Int
+    @State private var exact: Double?   // the time under the centre line while moving, between whole seconds too
+    @State private var start = 0.0
+    @State private var rolling: Task<Void, Never>?
+    private let click = UISelectionFeedbackGenerator()
+
+    private let gap: Double = 10   // points per second
 
     var body: some View {
-        let cap = limit == Int.max ? 3599 : max(limit, 0)   // length unknown: up to an hour
-        Picker("Note time", selection: $seconds) {
-            ForEach(0...cap, id: \.self) { Text(Fmt.clock(Double($0))).font(Theme.text(19)).monospacedDigit().tag($0) }
+        Canvas { ctx, size in
+            let now = exact ?? Double(seconds)
+            let mid = size.width / 2
+            let span = Int(mid / gap) + 1
+            for v in (Int(now) - span)...(Int(now) + span + 1) where v >= 0 && v <= limit {
+                let x = mid + (Double(v) - now) * gap
+                let h: Double = v % 10 == 0 ? 14 : v % 5 == 0 ? 10 : 6
+                ctx.fill(Path(CGRect(x: x - 0.5, y: size.height - h, width: 1, height: h)), with: .color(Theme.grey))
+                if v % 10 == 0 {
+                    ctx.draw(Text(Fmt.clock(Double(v))).font(Theme.text(9, .semibold)).foregroundStyle(Theme.grey),
+                             at: CGPoint(x: x, y: 5))
+                }
+            }
+            ctx.fill(Path(CGRect(x: mid - 1, y: 12, width: 2, height: size.height - 12)), with: .color(Theme.ink))
         }
-        .pickerStyle(.wheel)
-        .frame(height: 190)
+        .frame(height: 34)
+        .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.3),
+                                     .init(color: .black, location: 0.7), .init(color: .clear, location: 1)],
+                             startPoint: .leading, endPoint: .trailing))
+        .contentShape(Rectangle())
+        .gesture(DragGesture(minimumDistance: 0)
+            .onChanged { drag in
+                if exact == nil || start.isNaN {
+                    rolling?.cancel()
+                    start = exact ?? Double(seconds)
+                    click.prepare()
+                }
+                let raw = clamp(start - drag.translation.width / gap)
+                // A light pull towards the nearest whole second, so it feels notched.
+                move(to: raw + (raw.rounded() - raw) * 0.4)
+            }
+            .onEnded { drag in
+                start = .nan
+                let from = exact ?? Double(seconds)
+                // Keep going with the flick, then settle on a whole second.
+                let flick = (drag.translation.width - drag.predictedEndTranslation.width) / gap * 0.6
+                roll(from: from, to: clamp(from + flick).rounded())
+            })
+        .onDisappear { rolling?.cancel() }
+        .accessibilityElement()
+        .accessibilityLabel("Note time")
+        .accessibilityValue(Fmt.clock(Double(seconds)))
+        .accessibilityAdjustableAction { direction in
+            seconds = Int(clamp(Double(seconds + (direction == .increment ? 1 : -1))))
+        }
+    }
+
+    private func clamp(_ value: Double) -> Double { min(max(value, 0), Double(limit)) }
+
+    private func move(to value: Double) {
+        exact = value
+        let whole = Int(value.rounded())
+        if whole != seconds {
+            seconds = whole
+            click.selectionChanged()
+        }
+    }
+
+    /// Eases from one point to another over a short time, longer for longer rolls.
+    private func roll(from: Double, to: Double) {
+        rolling?.cancel()
+        let duration = min(0.25 + abs(to - from) * 0.02, 0.9)
+        rolling = Task { @MainActor in
+            let begin = Date()
+            while !Task.isCancelled {
+                let t = min(Date().timeIntervalSince(begin) / duration, 1)
+                let eased = 1 - pow(1 - t, 3)
+                move(to: from + (to - from) * eased)
+                if t >= 1 { break }
+                try? await Task.sleep(for: .milliseconds(16))
+            }
+            if !Task.isCancelled { exact = nil }
+        }
     }
 }
 
