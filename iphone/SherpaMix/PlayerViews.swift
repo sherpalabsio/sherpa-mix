@@ -169,7 +169,8 @@ struct VideoNotes: View {
     }
 }
 
-/// Write or change a note. Playback pauses while it's open. Drag the time up or down to move it by seconds.
+/// Write or change a note. Playback pauses while it's open.
+/// Hold the time and slide: a small wheel opens beside the finger, up goes back in seconds.
 struct NoteSheet: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var player: Player
@@ -178,6 +179,7 @@ struct NoteSheet: View {
     let note: Note?
     @State private var seconds: Int
     @State private var dragStart: Int?
+    @State private var finger: CGPoint?
     @State private var text: String
     @State private var wasPlaying = false
     @FocusState private var focused: Bool
@@ -206,14 +208,18 @@ struct NoteSheet: View {
                 SpacedLabel(text: "Note at \(Fmt.clock(Double(seconds)))")
                     .frame(height: 44)
                     .contentShape(Rectangle())
-                    .gesture(DragGesture(minimumDistance: 4)
+                    .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("noteBox"))
                         .onChanged { drag in
                             let start = dragStart ?? seconds
                             dragStart = start
+                            finger = drag.location
                             let limit = item.durationSeconds ?? Int.max
-                            seconds = min(max(start + Int(drag.translation.height / 12), 0), limit)
+                            seconds = min(max(start + Int(drag.translation.height / 14), 0), limit)
                         }
-                        .onEnded { _ in dragStart = nil })
+                        .onEnded { _ in
+                            dragStart = nil
+                            finger = nil
+                        })
                     .accessibilityAdjustableAction { direction in
                         seconds = max(0, seconds + (direction == .increment ? 1 : -1))
                     }
@@ -245,6 +251,15 @@ struct NoteSheet: View {
         .padding(.horizontal, 20)
         .padding(.top, 14)
         .frame(maxHeight: .infinity, alignment: .top)
+        .overlay {
+            if let finger {
+                // Beside the finger, not under it, so the time stays in sight.
+                TimeWheel(seconds: seconds, limit: item.durationSeconds ?? Int.max)
+                    .position(x: max(finger.x - 90, 50), y: max(finger.y, 76))
+                    .allowsHitTesting(false)
+            }
+        }
+        .coordinateSpace(name: "noteBox")
         .presentationDetents([.height(note == nil ? 190 : 250)])
         .presentationDragIndicator(.visible)
         .background(Color.white)
@@ -256,6 +271,31 @@ struct NoteSheet: View {
         .onDisappear {
             if wasPlaying && !player.isPlaying { player.toggle() }
         }
+    }
+}
+
+/// The small wheel shown while sliding the note time: the chosen second in the middle,
+/// later ones above and earlier ones below, so sliding up rolls back.
+struct TimeWheel: View {
+    let seconds: Int
+    let limit: Int
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach([2, 1, 0, -1, -2], id: \.self) { offset in
+                let value = seconds + offset
+                Text(value >= 0 && value <= limit ? Fmt.clock(Double(value)) : " ")
+                    .font(Theme.text(offset == 0 ? 17 : 14, offset == 0 ? .bold : .medium))
+                    .foregroundStyle(Theme.ink)
+                    .opacity([1, 0.5, 0.25][abs(offset)])
+                    .monospacedDigit()
+                    .frame(height: 26)
+            }
+        }
+        .frame(width: 76)
+        .padding(.vertical, 4)
+        .background(RoundedRectangle(cornerRadius: 10).fill(.white).shadow(color: .black.opacity(0.18), radius: 10, y: 4))
+        .overlay(Rectangle().fill(Theme.line).frame(height: 26).opacity(0.6).allowsHitTesting(false).blendMode(.multiply))
     }
 }
 
