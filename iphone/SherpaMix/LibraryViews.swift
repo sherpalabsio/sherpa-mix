@@ -32,7 +32,7 @@ struct LibraryScreen: View {
                             .listRowBackground(Color.clear)
                     }
                     ForEach(folders) { folder in
-                        FolderRow(folder: folder)
+                        FolderRow(folder: folder, last: folder.id == folders.last?.id)
                             .onTapGesture { openFolder = folder.id }
                             .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                             .listRowSeparator(.hidden)
@@ -82,6 +82,8 @@ struct FolderArt: View {
 struct FolderRow: View {
     @EnvironmentObject var store: Store
     let folder: LibFolder
+    /// The last row of a list has no line under it.
+    var last = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -98,7 +100,7 @@ struct FolderRow: View {
             if state != .onPhone { Badge(state: state) }
         }
         .padding(.vertical, 8)
-        .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1).opacity(last ? 0 : 1) }
         .contentShape(Rectangle())
     }
 
@@ -230,7 +232,7 @@ struct FolderScreen: View {
 
             List {
                 ForEach(Array(folder.tracks.enumerated()), id: \.element.id) { index, track in
-                    TrackRow(number: index + 1, track: track, lastPlayed: folder.isBook && Bookmarks.get(folder.id) == track.id, current: player.track?.id == track.id)
+                    TrackRow(number: index + 1, track: track, lastPlayed: folder.isBook && Bookmarks.get(folder.id) == track.id, current: player.track?.id == track.id, last: track.id == folder.tracks.last?.id)
                         .onTapGesture { play(track) }
                         .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                         .listRowSeparator(.hidden)
@@ -260,6 +262,8 @@ struct TrackRow: View {
     /// The book file you were last on: the only one that shows how far in you are.
     let lastPlayed: Bool
     let current: Bool
+    /// The last row of a list has no line under it.
+    var last = false
 
     var body: some View {
         let state = store.trackState(track)
@@ -289,7 +293,7 @@ struct TrackRow: View {
             if state != .onPhone { Badge(state: state).scaleEffect(0.8).frame(width: 28) }
         }
         .frame(minHeight: 48)
-        .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1).opacity(last ? 0 : 1) }
         .contentShape(Rectangle())
     }
 }

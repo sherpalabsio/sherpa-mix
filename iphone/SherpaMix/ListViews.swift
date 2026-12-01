@@ -29,6 +29,8 @@ struct ItemRow: View {
     @EnvironmentObject var store: Store
     let item: Item
     var listened = false
+    /// The last row of a list has no line under it.
+    var last = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -59,7 +61,7 @@ struct ItemRow: View {
             }
         }
         .padding(.vertical, 8)
-        .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1).opacity(last ? 0 : 1) }
         .contentShape(Rectangle())
     }
 }
@@ -139,7 +141,7 @@ struct ListScreen: View {
             }
             List {
                 ForEach(items) { item in
-                    row(item, listened: false)
+                    row(item, listened: false, last: item.id == items.last?.id)
                         .padding(.bottom, item.id == lastPinned(items) ? 18 : 0)
                 }
                 if items.isEmpty {
@@ -169,7 +171,7 @@ struct ListScreen: View {
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
                     if showListened {
-                        ForEach(listened) { item in row(item, listened: true) }
+                        ForEach(listened) { item in row(item, listened: true, last: item.id == listened.last?.id) }
                     }
                 }
             }
@@ -179,8 +181,8 @@ struct ListScreen: View {
         }
     }
 
-    private func row(_ item: Item, listened: Bool) -> some View {
-        ItemRow(item: item, listened: listened)
+    private func row(_ item: Item, listened: Bool, last: Bool) -> some View {
+        ItemRow(item: item, listened: listened, last: last)
             .onTapGesture { tap(item) }
             .swipeActions(edge: .leading, allowsFullSwipe: true) {
                 Button { store.setPinned(item, !item.pinned) } label: {
