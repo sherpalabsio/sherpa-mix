@@ -190,6 +190,9 @@ final class Player: ObservableObject {
         } else if let track {
             info[MPMediaItemPropertyTitle] = track.name
             info[MPMediaItemPropertyArtist] = trackFolder?.name
+            if let image = Files.coverImage(trackFolder) {
+                info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+            }
         } else {
             return
         }

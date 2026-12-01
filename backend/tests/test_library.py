@@ -1,7 +1,9 @@
+import subprocess
+
 import pytest
 from fastapi.testclient import TestClient
 
-from app import db
+from app import db, library
 from app.main import app
 
 AUTH = {"Authorization": "Bearer secret"}
@@ -12,6 +14,9 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setenv("SHERPA_MIX_DATA_DIR", str(tmp_path))
     monkeypatch.setenv("SHERPA_MIX_TOKEN", "secret")
     db.init()
+    # Covers: found right away, and never looked up online.
+    monkeypatch.setattr(library, "in_background", lambda fn, *args: fn(*args))
+    monkeypatch.setattr(library, "web_cover", lambda title: None)
     return TestClient(app)
 
 
@@ -49,7 +54,7 @@ def test_download_and_replace(client):
     second = upload(client, book, "a.m4b", b"two").json()
     assert client.get(f"/library/tracks/{first['id']}/audio", headers=AUTH).status_code == 404
     assert client.get(f"/library/tracks/{second['id']}/audio", headers=AUTH).content == b"two"
-    assert len(list(db.library_dir().iterdir())) == 1
+    assert len([f for f in db.library_dir().iterdir() if not f.name.startswith("cover-")]) == 1
 
 
 def test_rejects_files_the_phone_cannot_play(client):
@@ -71,3 +76,43 @@ def test_usage(client):
     usage = client.get("/usage", headers=AUTH).json()
     assert (usage["books"], usage["music"], usage["total"]) == (5, 0, 5)
     assert usage["free"] > 0
+
+
+def test_book_cover_comes_from_inside_the_file(client, tmp_path):
+    song = tmp_path / "with-cover.mp3"
+    subprocess.run(
+        ["ffmpeg", "-v", "quiet", "-f", "lavfi", "-i", "sine=duration=1", "-f", "lavfi", "-i", "color=red:size=64x64",
+         "-map", "0", "-map", "1", "-frames:v", "1", "-c:v", "mjpeg", "-disposition:v", "attached_pic", str(song)],
+        check=True,
+    )
+    book = folder(client)
+    upload(client, book, "Part 1.mp3", song.read_bytes())
+    listed = client.get("/library", headers=AUTH).json()[0]
+    assert listed["cover"]
+    cover = client.get(f"/library/folders/{book}/cover", headers=AUTH)
+    assert cover.status_code == 200 and cover.headers["content-type"] == "image/jpeg"
+
+
+def test_book_cover_is_looked_up_once_by_title(client, monkeypatch):
+    titles = []
+    monkeypatch.setattr(library, "web_cover", lambda title: titles.append(title) or b"jpeg")
+    book = folder(client)
+    upload(client, book, "Part 1.mp3")
+    upload(client, book, "Part 2.mp3")
+    assert titles == ["Dune"]
+    assert client.get(f"/library/folders/{book}/cover", headers=AUTH).content == b"jpeg"
+
+    client.post(f"/library/folders/{book}/rename", json={"name": "Dune Messiah"}, headers=AUTH)
+    assert titles == ["Dune", "Dune Messiah"]
+
+    client.delete(f"/library/folders/{book}", headers=AUTH)
+    assert not library.cover_path(book).exists()
+
+
+def test_music_gets_no_cover(client, monkeypatch):
+    titles = []
+    monkeypatch.setattr(library, "web_cover", lambda title: titles.append(title))
+    album = folder(client, "Blue", kind="music")
+    upload(client, album, "One.mp3")
+    assert titles == []
+    assert client.get("/library", headers=AUTH).json()[0]["cover"] is None

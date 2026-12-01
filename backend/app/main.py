@@ -17,6 +17,7 @@ from . import db, downloader, library
 async def lifespan(_app):
     db.init()
     downloader.start()
+    library.find_all_covers()
     yield
 
 

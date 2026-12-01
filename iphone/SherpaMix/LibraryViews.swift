@@ -55,13 +55,22 @@ struct LibraryScreen: View {
     }
 }
 
-/// A grey square with a note or a book, standing in for cover art.
+/// The book's cover, or a grey square with a note or a book.
 struct FolderArt: View {
-    let isBook: Bool
+    let folder: LibFolder?
     var size: CGFloat = 20
 
     var body: some View {
-        Rectangle().fill(Color(white: 0.87))
+        if let image = Files.coverImage(folder) {
+            Image(uiImage: image).resizable().scaledToFit()
+        } else {
+            placeholder
+        }
+    }
+
+    private var placeholder: some View {
+        let isBook = folder?.isBook ?? false
+        return Rectangle().fill(Color(white: 0.87))
             .overlay {
                 Image(systemName: isBook ? "book.closed.fill" : "music.note")
                     .font(.system(size: size, weight: .semibold))
@@ -76,7 +85,7 @@ struct FolderRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            FolderArt(isBook: folder.isBook).frame(width: 54, height: 54)
+            FolderArt(folder: folder).frame(width: 54, height: 54)
             VStack(alignment: .leading, spacing: 3) {
                 Text(folder.name).font(Theme.text(13, .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
                 Text(meta).font(Theme.text(12)).foregroundStyle(Theme.soft).lineLimit(1)
@@ -294,7 +303,7 @@ struct TrackPlayerView: View {
         if let track = player.track, let folder = player.trackFolder {
             let index = folder.tracks.firstIndex(of: track) ?? 0
             VStack(alignment: .leading, spacing: 16) {
-                FolderArt(isBook: folder.isBook, size: 44)
+                FolderArt(folder: folder, size: 44)
                     .frame(maxWidth: .infinity)
                     .frame(height: 160)
 

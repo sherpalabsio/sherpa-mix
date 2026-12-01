@@ -2,6 +2,9 @@
 import json
 import re
 import subprocess
+import threading
+import urllib.parse
+import urllib.request
 import uuid
 from pathlib import Path
 
@@ -42,10 +45,99 @@ def track_out(row) -> dict:
     }
 
 
+def cover_path(folder_id: int) -> Path:
+    return db.library_dir() / f"cover-{folder_id}.jpg"
+
+
+def _web_mark(folder_id: int) -> Path:
+    """There when the book's title was already looked up online, so it's done only once."""
+    return db.library_dir() / f"cover-{folder_id}.web"
+
+
+def cover_version(folder_id: int) -> int | None:
+    """Changes when the cover does, so the phone knows to fetch it again."""
+    path = cover_path(folder_id)
+    return int(path.stat().st_mtime) if path.exists() else None
+
+
+def _embedded_cover(audio: Path, out: Path) -> bool:
+    """The picture inside the audio file, if it has one."""
+    temp = out.with_suffix(".tmp.jpg")
+    try:
+        subprocess.run(
+            ["ffmpeg", "-v", "quiet", "-y", "-i", str(audio), "-an", "-frames:v", "1",
+             "-vf", "scale=600:600:force_original_aspect_ratio=decrease", str(temp)],
+            capture_output=True, timeout=60,
+        )
+        if temp.exists() and temp.stat().st_size > 0:
+            temp.rename(out)
+            return True
+        return False
+    except Exception:
+        return False
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+def web_cover(title: str) -> bytes | None:
+    """The cover of the first match for the title in Apple's audiobook store."""
+    try:
+        query = urllib.parse.urlencode({"term": title, "media": "audiobook", "limit": 1})
+        with urllib.request.urlopen(f"https://itunes.apple.com/search?{query}", timeout=10) as res:
+            results = json.load(res).get("results", [])
+        if not results or not results[0].get("artworkUrl100"):
+            return None
+        url = results[0]["artworkUrl100"].replace("100x100bb", "600x600bb")
+        with urllib.request.urlopen(url, timeout=20) as res:
+            return res.read()
+    except Exception:
+        return None
+
+
+def find_cover(folder_id: int) -> None:
+    """For a book without a cover: the picture inside one of its files, or else one found by its title."""
+    with db.session() as conn:
+        folder = conn.execute("select * from lib_folders where id = ?", (folder_id,)).fetchone()
+        files = [r["file_name"] for r in conn.execute(
+            "select file_name from tracks where folder_id = ? and file_name is not null", (folder_id,))]
+    if not folder or folder["kind"] != "book":
+        return
+    out = cover_path(folder_id)
+    if out.exists() and not _web_mark(folder_id).exists():
+        return
+    for name in files:
+        if _embedded_cover(db.library_dir() / name, out):
+            _web_mark(folder_id).unlink(missing_ok=True)
+            return
+    if _web_mark(folder_id).exists():
+        return
+    _web_mark(folder_id).touch()
+    data = web_cover(folder["name"])
+    if data:
+        out.write_bytes(data)
+
+
+def in_background(fn, *args) -> None:
+    threading.Thread(target=fn, args=args, daemon=True).start()
+
+
+def _find_all_covers() -> None:
+    with db.session() as conn:
+        ids = [r["id"] for r in conn.execute("select id from lib_folders where kind = 'book'")]
+    for folder_id in ids:
+        find_cover(folder_id)
+
+
+def find_all_covers() -> None:
+    """Covers for books added before covers were a thing. Runs once at start, in the background."""
+    in_background(_find_all_covers)
+
+
 def _library(conn) -> list[dict]:
     folders = [dict(r) for r in conn.execute("select id, kind, name from lib_folders")]
     tracks = conn.execute("select * from tracks where file_name is not null").fetchall()
     for folder in folders:
+        folder["cover"] = cover_version(folder["id"])
         rows = sorted((t for t in tracks if t["folder_id"] == folder["id"]), key=lambda t: natural_key(t["original_name"]))
         folder["tracks"] = [track_out(t) for t in rows]
     return sorted(folders, key=lambda f: (f["kind"], natural_key(f["name"])))
@@ -101,6 +193,12 @@ def rename_folder(folder_id: int, body: FolderName) -> list[dict]:
         if taken:
             raise HTTPException(409, f"there is already a folder called {name}")
         conn.execute("update lib_folders set name = ? where id = ?", (name, folder_id))
+    # A cover found by the old title is looked up again by the new one.
+    if _web_mark(folder_id).exists():
+        _web_mark(folder_id).unlink()
+        cover_path(folder_id).unlink(missing_ok=True)
+        in_background(find_cover, folder_id)
+    with db.session() as conn:
         return _library(conn)
 
 
@@ -116,6 +214,8 @@ def delete_folder(folder_id: int) -> list[dict]:
     for name in files:
         if name:
             (db.library_dir() / name).unlink(missing_ok=True)
+    cover_path(folder_id).unlink(missing_ok=True)
+    _web_mark(folder_id).unlink(missing_ok=True)
     return result
 
 
@@ -166,9 +266,18 @@ async def upload_track(folder_id: int, name: str, request: Request) -> dict:
             row = conn.execute("select * from tracks where id = ?", (cur.lastrowid,)).fetchone()
         if old and old["file_name"]:
             (db.library_dir() / old["file_name"]).unlink(missing_ok=True)
+        in_background(find_cover, folder_id)
         return track_out(row)
     finally:
         temp.unlink(missing_ok=True)
+
+
+@router.get("/folders/{folder_id}/cover")
+def folder_cover(folder_id: int) -> FileResponse:
+    path = cover_path(folder_id)
+    if not path.exists():
+        raise HTTPException(404, "no cover")
+    return FileResponse(path, media_type="image/jpeg")
 
 
 @router.get("/tracks/{track_id}/audio")

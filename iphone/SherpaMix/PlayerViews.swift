@@ -401,7 +401,7 @@ struct MiniPlayer: View {
         if player.current != nil || player.track != nil {
             HStack(spacing: 12) {
                 Group {
-                    if let item = player.current { Thumb(item: item) } else { FolderArt(isBook: player.trackFolder?.isBook ?? false, size: 14) }
+                    if let item = player.current { Thumb(item: item) } else { FolderArt(folder: player.trackFolder, size: 14) }
                 }
                 .frame(width: 40, height: 40).clipShape(Circle())
                 VStack(alignment: .leading, spacing: 6) {

@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 
 struct Item: Codable, Identifiable, Equatable {
     let id: Int
@@ -45,6 +46,8 @@ struct LibFolder: Codable, Identifiable, Equatable {
     let kind: String   // "music" or "book"
     let name: String
     let tracks: [Track]
+    /// Changes when the book's cover does; nil when there is none.
+    let cover: Int?
 
     var isBook: Bool { kind == "book" }
     var seconds: Int { tracks.reduce(0) { $0 + ($1.durationSeconds ?? 0) } }
@@ -116,6 +119,7 @@ enum Files {
     static let audioDir = docs.appendingPathComponent("audio", isDirectory: true)
     static let thumbDir = docs.appendingPathComponent("thumbs", isDirectory: true)
     static let libraryDir = docs.appendingPathComponent("library", isDirectory: true)
+    static let coverDir = docs.appendingPathComponent("covers", isDirectory: true)
     static let cache = docs.appendingPathComponent("lists.json")
 
     static func audio(_ id: Int) -> URL { audioDir.appendingPathComponent("\(id).m4a") }
@@ -123,9 +127,15 @@ enum Files {
     static func hasAudio(_ id: Int) -> Bool { FileManager.default.fileExists(atPath: audio(id).path) }
     static func track(_ track: Track) -> URL { libraryDir.appendingPathComponent("\(track.id)\(track.ext)") }
     static func hasTrack(_ track: Track) -> Bool { FileManager.default.fileExists(atPath: self.track(track).path) }
+    static func cover(_ folder: LibFolder) -> URL? {
+        folder.cover.map { coverDir.appendingPathComponent("\(folder.id)-\($0).jpg") }
+    }
+    static func coverImage(_ folder: LibFolder?) -> UIImage? {
+        folder.flatMap(cover).flatMap { UIImage(contentsOfFile: $0.path) }
+    }
 
     static func makeDirs() {
-        for dir in [audioDir, thumbDir, libraryDir] {
+        for dir in [audioDir, thumbDir, libraryDir, coverDir] {
             try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         }
     }

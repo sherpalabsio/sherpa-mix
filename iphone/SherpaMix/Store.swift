@@ -146,6 +146,7 @@ final class Store: ObservableObject {
         serverUsage = try? await API.get("/usage")
         await startDownloads()
         await fetchThumbs()
+        await fetchCovers()
         removeOldAudio()
         removeOldTracks()
         await reportOnPhone()
@@ -242,6 +243,23 @@ final class Store: ObservableObject {
             }
         }
         objectWillChange.send()
+    }
+
+    /// Book covers: fetched when new or changed; old ones go.
+    private func fetchCovers() async {
+        var fetched = false
+        for folder in library {
+            guard let file = Files.cover(folder), !FileManager.default.fileExists(atPath: file.path),
+                  let data = try? await API.send("/library/folders/\(folder.id)/cover") else { continue }
+            try? data.write(to: file)
+            fetched = true
+        }
+        let keep = Set(library.compactMap { Files.cover($0)?.lastPathComponent })
+        let files = (try? FileManager.default.contentsOfDirectory(at: Files.coverDir, includingPropertiesForKeys: nil)) ?? []
+        for file in files where !keep.contains(file.lastPathComponent) {
+            try? FileManager.default.removeItem(at: file)
+        }
+        if fetched { objectWillChange.send() }
     }
 
     /// Frees space: audio of listened videos goes after the chosen number of days,
