@@ -7,16 +7,21 @@ struct FolderTabs: View {
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 22) {
+            // The gaps around each label are part of its tap area, up to the ridge above.
+            HStack(spacing: 0) {
                 ForEach(folders, id: \.self) { name in
-                    Button { selected = name } label: { SpacedLabel(text: name, active: name == selected) }
-                        .buttonStyle(.plain)
+                    Button { selected = name } label: {
+                        SpacedLabel(text: name, active: name == selected)
+                            .padding(.horizontal, 11)
+                            .padding(.top, 14)
+                            .padding(.bottom, 4)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 9)
         }
-        .padding(.top, 14)
-        .padding(.bottom, 4)
     }
 }
 
