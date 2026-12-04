@@ -15,6 +15,7 @@ const STAGES = {
 
 let settings = {};
 let video = null; // { url, title } when the current tab is a YouTube video
+let videoFolder = null; // the folder that video is in, if it was added
 
 // ---- server ----
 
@@ -73,16 +74,21 @@ async function readTab() {
 
 async function loadFolders() {
   const folders = await api("/folders");
-  const { lastFolder } = await chrome.storage.local.get("lastFolder");
   const box = $("folders");
   box.replaceChildren();
-  for (const f of folders) box.append(folderButton(f.name, f.name === lastFolder));
+  for (const f of folders) box.append(folderButton(f.name));
   if (!folders.length) box.innerHTML = '<div class="empty">No folders yet. Make one in ⚙.</div>';
+  markFolder();
 }
 
-function folderButton(name, last) {
+// The folder the video on screen is already in, filled in.
+function markFolder() {
+  for (const b of $("folders").querySelectorAll("button")) b.classList.toggle("filled", b.textContent === videoFolder);
+}
+
+function folderButton(name) {
   const b = document.createElement("button");
-  b.className = last ? "block filled" : "block";
+  b.className = "block";
   b.textContent = name;
   b.disabled = !video;
   b.onclick = () => addTo(name);
@@ -91,7 +97,6 @@ function folderButton(name, last) {
 
 async function addTo(folder) {
   showError(null);
-  await chrome.storage.local.set({ lastFolder: folder });
   try {
     await api("/items", {
       method: "POST",
@@ -106,7 +111,9 @@ async function addTo(folder) {
 // ---- queue ----
 
 async function loadQueue() {
-  const { items } = await api("/progress");
+  const { items, folder } = await api(video ? `/progress?url=${encodeURIComponent(video.url)}` : "/progress");
+  videoFolder = folder;
+  markFolder();
 
   const box = $("queue");
   box.replaceChildren();

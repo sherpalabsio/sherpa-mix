@@ -228,9 +228,12 @@ def move_item(item_id: int, body: MoveItem) -> dict:
 
 
 @api.get("/progress")
-def progress() -> dict:
-    """For the Chrome panel: everything still on its way to the phone, then the last 5 that made it."""
+def progress(url: str | None = None) -> dict:
+    """For the Chrome panel: everything still on its way to the phone, then the last 5 that made it.
+    With url, also the folder that video is in, if it was added."""
+    youtube_id = parse_youtube_id(url) if url else None
     with db.session() as conn:
+        current = conn.execute(ITEM_SELECT + " where items.youtube_id = ?", (youtube_id,)).fetchone()
         rows = [item_out(r) for r in conn.execute(ITEM_SELECT + " where items.list = 'todo' order by items.position")]
         done = [
             item_out(r)
@@ -243,7 +246,7 @@ def progress() -> dict:
     counts = {s: 0 for s in ("waiting", "downloading", "failed", "on_server", "on_phone")}
     for i in rows:
         counts[i["stage"]] += 1
-    return {"counts": counts, "items": pending + done}
+    return {"counts": counts, "items": pending + done, "folder": current["folder"] if current else None}
 
 
 @api.get("/folders")

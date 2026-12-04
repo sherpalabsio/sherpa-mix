@@ -179,3 +179,10 @@ def test_progress_shows_newest_first_within_each_group(client):
     assert [(i["stage"], i["id"]) for i in items] == [
         ("waiting", 4), ("on_server", 1), ("on_phone", 3), ("on_phone", 2)
     ]
+
+
+def test_progress_tells_which_folder_the_video_is_in(client):
+    add(client, folder="Tech")
+    assert client.get("/progress", params={"url": ZOO}, headers=AUTH).json()["folder"] == "Tech"
+    other = "https://www.youtube.com/watch?v=abcdefghijk"
+    assert client.get("/progress", params={"url": other}, headers=AUTH).json()["folder"] is None
