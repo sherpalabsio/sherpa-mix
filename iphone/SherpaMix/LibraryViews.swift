@@ -343,7 +343,7 @@ struct TrackPlayerView: View {
                 .padding(.horizontal, 20)
 
                 HStack(spacing: 18) {
-                    if folder.isBook { jumpButton(-1) }
+                    jumpButton(-1)
                     SkipButton(forward: false) { player.skip(-10) }
                     Button { player.toggle() } label: {
                         Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
@@ -355,7 +355,7 @@ struct TrackPlayerView: View {
                     }
                     .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
                     SkipButton(forward: true) { player.skip(10) }
-                    if folder.isBook { jumpButton(1) }
+                    jumpButton(1)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.bottom, 24)
