@@ -73,15 +73,16 @@ async function readTab() {
 
 async function loadFolders() {
   const folders = await api("/folders");
+  const { lastFolder } = await chrome.storage.local.get("lastFolder");
   const box = $("folders");
   box.replaceChildren();
-  for (const f of folders) box.append(folderButton(f.name));
+  for (const f of folders) box.append(folderButton(f.name, f.name === lastFolder));
   if (!folders.length) box.innerHTML = '<div class="empty">No folders yet. Make one in ⚙.</div>';
 }
 
-function folderButton(name) {
+function folderButton(name, last) {
   const b = document.createElement("button");
-  b.className = "block";
+  b.className = last ? "block filled" : "block";
   b.textContent = name;
   b.disabled = !video;
   b.onclick = () => addTo(name);
@@ -90,6 +91,7 @@ function folderButton(name) {
 
 async function addTo(folder) {
   showError(null);
+  await chrome.storage.local.set({ lastFolder: folder });
   try {
     await api("/items", {
       method: "POST",
