@@ -71,6 +71,7 @@ def item_out(row) -> dict:
     item["stage"] = stage(item)
     item["progress"] = downloader.progress.get(item["id"]) if item["status"] == "downloading" else None
     item["raising"] = item["id"] in downloader.raising
+    item["trimming"] = item["id"] in downloader.trimming
     item["audio_url"] = f"/items/{item['id']}/audio" if item["status"] == "ready" else None
     return item
 

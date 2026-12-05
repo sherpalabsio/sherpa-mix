@@ -15,13 +15,16 @@ _wake = threading.Event()
 progress: dict[int, int] = {}
 # Ids of items being made louder right now. In memory only.
 raising: set[int] = set()
+# Ids of items getting a silent start cut right now. In memory only.
+trimming: set[int] = set()
 
 
 def wake() -> None:
     _wake.set()
 
 
-def fetch(url: str, youtube_id: str, out_dir: Path, on_progress=lambda pct: None, on_raise=lambda: None) -> dict:
+def fetch(url: str, youtube_id: str, out_dir: Path, on_progress=lambda pct: None, on_raise=lambda: None,
+          on_trim=lambda: None) -> dict:
     """Download the audio as m4a (plays natively on iPhone). Returns the video's details."""
     opts = {
         "format": "bestaudio[ext=m4a]/bestaudio",
@@ -38,7 +41,7 @@ def fetch(url: str, youtube_id: str, out_dir: Path, on_progress=lambda pct: None
         info = ydl.extract_info(url, download=True)
     path = Path(info["requested_downloads"][0]["filepath"])
     raised_from = raise_quiet(path, on_raise)
-    cut = trim_silent_start(path)
+    cut = trim_silent_start(path, on_trim)
     upload_date = info.get("upload_date")  # "YYYYMMDD"
     return {
         "title": info.get("title"),
@@ -90,7 +93,7 @@ SILENT_START = 3
 LEAD_IN = 0.5
 
 
-def trim_silent_start(path: Path) -> float:
+def trim_silent_start(path: Path, on_trim=lambda: None) -> float:
     """Cut a long silent stretch at the start. Returns the seconds cut (0 if none)."""
     out = subprocess.run(
         ["ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-t", "600",
@@ -101,6 +104,7 @@ def trim_silent_start(path: Path) -> float:
     if not m or float(m[1]) > 0.1 or float(m[2]) < SILENT_START:
         return 0
     cut = float(m[2]) - LEAD_IN
+    on_trim()
     tmp = path.with_suffix(".trim" + path.suffix)
     subprocess.run(
         ["ffmpeg", "-v", "error", "-y", "-ss", f"{cut:.2f}", "-i", str(path), "-vn", "-c", "copy", str(tmp)],
@@ -133,6 +137,7 @@ def process_one(fetch=fetch) -> bool:
             item["url"], item["youtube_id"], db.audio_dir(),
             on_progress=lambda pct: progress.__setitem__(item["id"], pct),
             on_raise=lambda: raising.add(item["id"]),
+            on_trim=lambda: (raising.discard(item["id"]), trimming.add(item["id"])),
         )
     except Exception as e:
         log.exception("download failed for item %s", item["id"])
@@ -144,6 +149,7 @@ def process_one(fetch=fetch) -> bool:
     finally:
         progress.pop(item["id"], None)
         raising.discard(item["id"])
+        trimming.discard(item["id"])
 
     with db.session() as conn:
         updated = conn.execute(

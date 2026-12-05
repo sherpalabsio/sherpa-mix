@@ -12,6 +12,10 @@ const STAGES = {
     label: "making louder",
     mark: svg('<path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/>', 2),
   },
+  trimming: {
+    label: "cutting the silent start",
+    mark: svg('<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88"/><path d="M14.47 14.48 20 20"/><path d="M8.12 8.12 12 12"/>', 2),
+  },
   failed: { label: "failed", mark: "!" },
   on_server: { label: "on the server", mark: svg('<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>') },
   on_phone: { label: "on the phone", mark: svg('<path d="M20 6 9 17l-5-5"/>', 3.4) },
@@ -136,9 +140,10 @@ function queueRow(item) {
   const stage = document.createElement("span");
   stage.className = `badge ${item.stage}`;
   stage.title = STAGES[item.stage].label;
-  if (item.raising) {
-    stage.title = STAGES.raising.label;
-    stage.innerHTML = STAGES.raising.mark;
+  const busy = item.trimming ? STAGES.trimming : item.raising ? STAGES.raising : null;
+  if (busy) {
+    stage.title = busy.label;
+    stage.innerHTML = busy.mark;
   } else if (item.stage === "downloading") stage.textContent = item.progress != null ? `${item.progress}%` : "…";
   else stage.innerHTML = STAGES[item.stage].mark;
 
