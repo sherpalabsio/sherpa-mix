@@ -1,6 +1,6 @@
 """Background downloader. One video at a time, so other apps on the box stay fast."""
-import json
 import logging
+import re
 import subprocess
 import threading
 from pathlib import Path
@@ -53,33 +53,31 @@ TARGET = -16
 QUIET = -20
 
 
-def loudness(path: Path, extra: str = "") -> dict:
-    """ffmpeg's loudness measurement of the file, as its JSON report."""
+def loudness(path: Path) -> float:
+    """How loud the file is overall, in LUFS."""
     out = subprocess.run(
-        ["ffmpeg", "-hide_banner", "-nostats", "-i", str(path),
-         "-af", f"loudnorm=I={TARGET}:TP=-1.5:LRA=11{extra}:print_format=json", "-f", "null", "-"],
+        ["ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-af", "ebur128=framelog=quiet",
+         "-f", "null", "-"],
         capture_output=True, text=True, check=True,
     ).stderr
-    return json.loads(out[out.rindex("{"):out.rindex("}") + 1])
+    return float(re.findall(r"I:\s+(-?[\d.]+) LUFS", out)[-1])
 
 
 def raise_quiet(path: Path) -> float | None:
     """Make a very quiet file as loud as normal videos. Returns how loud it was, or None if left alone."""
-    m = loudness(path)
-    if float(m["input_i"]) >= QUIET:
+    before = loudness(path)
+    if before >= QUIET:
         return None
-    measured = (f":measured_I={m['input_i']}:measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}"
-                f":measured_thresh={m['input_thresh']}:offset={m['target_offset']}")
     tmp = path.with_suffix(".loud" + path.suffix)
     subprocess.run(
         ["ffmpeg", "-v", "error", "-y", "-i", str(path), "-vn",
-         "-af", f"loudnorm=I={TARGET}:TP=-1.5:LRA=11{measured}", "-ar", "44100",
+         "-af", f"volume={TARGET - before:.1f}dB,alimiter=limit=0.84:level=false",  # peaks kept under -1.5 dB
          "-c:a", "aac", "-b:a", "160k", str(tmp)],
         check=True,
     )
     tmp.replace(path)
-    log.info("raised quiet audio %s from %s LUFS", path.name, m["input_i"])
-    return float(m["input_i"])
+    log.info("raised quiet audio %s from %s LUFS", path.name, before)
+    return before
 
 
 def _report(d: dict, on_progress) -> None:

@@ -195,5 +195,5 @@ def test_quiet_audio_is_raised_and_normal_left_alone(tmp_path):
         subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"sine=duration=5,volume={volume}",
                         "-c:a", "aac", str(path)], check=True)
     assert downloader.raise_quiet(quiet) < downloader.QUIET
-    assert abs(float(downloader.loudness(quiet)["input_i"]) - downloader.TARGET) < 1.5
+    assert abs(downloader.loudness(quiet) - downloader.TARGET) < 1.5
     assert downloader.raise_quiet(normal) is None
