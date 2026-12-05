@@ -110,6 +110,10 @@ button {
   background: var(--ink);
 }
 
+.home {
+  margin-top: 18px;
+}
+
 .folders {
   display: flex;
   flex-wrap: wrap;
