@@ -40,8 +40,8 @@ def fetch(url: str, youtube_id: str, out_dir: Path, on_progress=lambda pct: None
     with yt_dlp.YoutubeDL(opts) as ydl:
         info = ydl.extract_info(url, download=True)
     path = Path(info["requested_downloads"][0]["filepath"])
-    raised_from = raise_quiet(path, on_raise)
     cut = trim_silent_start(path, on_trim)
+    raised_from = raise_quiet(path, on_raise)
     upload_date = info.get("upload_date")  # "YYYYMMDD"
     return {
         "title": info.get("title"),
@@ -60,11 +60,30 @@ TARGET = -16
 QUIET = -20
 
 
+# Long files are measured on short slices spread over the whole file, not listened to in full.
+SLICES = 10
+SLICE = 15
+
+
+def duration(path: Path) -> float:
+    return float(subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
+        capture_output=True, text=True, check=True,
+    ).stdout)
+
+
 def loudness(path: Path) -> float:
     """How loud the file is overall, in LUFS."""
+    length = duration(path)
+    if length <= SLICES * SLICE * 2:
+        inputs, af = ["-i", str(path)], ["-af", "ebur128=framelog=quiet"]
+    else:
+        inputs = []
+        for i in range(SLICES):
+            inputs += ["-ss", f"{length * (i + 0.5) / SLICES - SLICE / 2:.1f}", "-t", str(SLICE), "-i", str(path)]
+        af = ["-filter_complex", f"concat=n={SLICES}:v=0:a=1,ebur128=framelog=quiet"]
     out = subprocess.run(
-        ["ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-af", "ebur128=framelog=quiet",
-         "-f", "null", "-"],
+        ["ffmpeg", "-hide_banner", "-nostats", *inputs, *af, "-f", "null", "-"],
         capture_output=True, text=True, check=True,
     ).stderr
     return float(re.findall(r"I:\s+(-?[\d.]+) LUFS", out)[-1])
@@ -97,7 +116,7 @@ def trim_silent_start(path: Path, on_trim=lambda: None) -> float:
     """Cut a long silent stretch at the start. Returns the seconds cut (0 if none)."""
     out = subprocess.run(
         ["ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-t", "600",
-         "-af", "silencedetect=noise=-50dB:d=1", "-f", "null", "-"],
+         "-af", "silencedetect=noise=-60dB:d=1", "-f", "null", "-"],
         capture_output=True, text=True, check=True,
     ).stderr
     m = re.search(r"silence_start: (-?[\d.]+)\s.*?silence_end: ([\d.]+)", out, re.S)
