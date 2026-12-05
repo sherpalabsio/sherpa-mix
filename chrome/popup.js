@@ -132,13 +132,13 @@ async function loadQueue() {
   for (const item of items) box.append(queueRow(item));
 }
 
-// Grey ring that fills dark as the download goes, with the percent inside, as on the phone.
+// Grey ring that fills dark as the download goes, as on the phone, with a down arrow inside.
 // Before the download starts it is the empty ring with dots inside.
 function progressRing(pct) {
   const c = 2 * Math.PI * 11;
   const inside = pct == null
     ? [7.5, 12, 16.5].map((x) => `<circle cx="${x}" cy="12" r="1.3" fill="currentColor"/>`).join("")
-    : `<text x="12" y="14.5" text-anchor="middle" font-size="7" font-weight="700" fill="currentColor">${pct}%</text>`;
+    : '<path d="M12 7.5v8M8.5 12l3.5 3.5 3.5-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
   return `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
     <circle cx="12" cy="12" r="11" fill="none" stroke="currentColor" stroke-opacity="0.15" stroke-width="2"/>
     <circle cx="12" cy="12" r="11" fill="none" stroke="currentColor" stroke-width="2"
@@ -162,7 +162,7 @@ function queueRow(item) {
     if (busy === STAGES.processing) stage.classList.add("spin");
   } else if (item.stage === "downloading") {
     stage.classList.add("ring");
-    if (item.progress == null) stage.title = "starting the download";
+    stage.title = item.progress == null ? "starting the download" : `downloading on the server, ${item.progress}%`;
     stage.innerHTML = progressRing(item.progress);
   } else stage.innerHTML = STAGES[item.stage].mark;
 
