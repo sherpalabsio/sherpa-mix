@@ -197,3 +197,17 @@ def test_quiet_audio_is_raised_and_normal_left_alone(tmp_path):
     assert downloader.raise_quiet(quiet) < downloader.QUIET
     assert abs(downloader.loudness(quiet) - downloader.TARGET) < 1.5
     assert downloader.raise_quiet(normal) is None
+
+
+def test_long_silent_start_is_cut_and_short_one_kept(tmp_path):
+    import subprocess
+    def make(path, silence):
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"anullsrc=d={silence}", "-f", "lavfi",
+                        "-i", "sine=duration=5", "-filter_complex", "[0][1]concat=n=2:v=0:a=1",
+                        "-c:a", "aac", str(path)], check=True)
+    long, short = tmp_path / "long.m4a", tmp_path / "short.m4a"
+    make(long, 10)
+    make(short, 1)
+    assert abs(downloader.trim_silent_start(long) - 9.5) < 0.2
+    assert downloader.trim_silent_start(long) == 0
+    assert downloader.trim_silent_start(short) == 0

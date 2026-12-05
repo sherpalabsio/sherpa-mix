@@ -36,7 +36,9 @@ def fetch(url: str, youtube_id: str, out_dir: Path, on_progress=lambda pct: None
     }
     with yt_dlp.YoutubeDL(opts) as ydl:
         info = ydl.extract_info(url, download=True)
-    raised_from = raise_quiet(Path(info["requested_downloads"][0]["filepath"]), on_raise)
+    path = Path(info["requested_downloads"][0]["filepath"])
+    raised_from = raise_quiet(path, on_raise)
+    cut = trim_silent_start(path)
     upload_date = info.get("upload_date")  # "YYYYMMDD"
     return {
         "title": info.get("title"),
@@ -44,7 +46,7 @@ def fetch(url: str, youtube_id: str, out_dir: Path, on_progress=lambda pct: None
         "published_on": f"{upload_date[:4]}-{upload_date[4:6]}-{upload_date[6:]}"
         if upload_date
         else None,
-        "duration_seconds": info.get("duration"),
+        "duration_seconds": info.get("duration") and round(info["duration"] - cut),
         "file_name": Path(info["requested_downloads"][0]["filepath"]).name,
         "raised_from_lufs": raised_from,
     }
@@ -81,6 +83,32 @@ def raise_quiet(path: Path, on_raise=lambda: None) -> float | None:
     tmp.replace(path)
     log.info("raised quiet audio %s from %s LUFS", path.name, before)
     return before
+
+
+# A silent start this long or longer gets cut, keeping a short lead-in before the sound.
+SILENT_START = 3
+LEAD_IN = 0.5
+
+
+def trim_silent_start(path: Path) -> float:
+    """Cut a long silent stretch at the start. Returns the seconds cut (0 if none)."""
+    out = subprocess.run(
+        ["ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-t", "600",
+         "-af", "silencedetect=noise=-50dB:d=1", "-f", "null", "-"],
+        capture_output=True, text=True, check=True,
+    ).stderr
+    m = re.search(r"silence_start: (-?[\d.]+)\s.*?silence_end: ([\d.]+)", out, re.S)
+    if not m or float(m[1]) > 0.1 or float(m[2]) < SILENT_START:
+        return 0
+    cut = float(m[2]) - LEAD_IN
+    tmp = path.with_suffix(".trim" + path.suffix)
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-ss", f"{cut:.2f}", "-i", str(path), "-vn", "-c", "copy", str(tmp)],
+        check=True,
+    )
+    tmp.replace(path)
+    log.info("cut %.1fs of silence from the start of %s", cut, path.name)
+    return cut
 
 
 def _report(d: dict, on_progress) -> None:
