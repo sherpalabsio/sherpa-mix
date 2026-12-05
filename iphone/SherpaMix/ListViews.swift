@@ -205,12 +205,10 @@ struct ListScreen: View {
             .listRowBackground(Color.clear)
     }
 
-    /// Lets the swipe close first, then slides the row to its new place.
+    /// Moves the row to its new place right away, closing the swipe on the way.
     private func togglePin(_ item: Item) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-            withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
-                store.setPinned(item, !item.pinned)
-            }
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.9)) {
+            store.setPinned(item, !item.pinned)
         }
     }
 
