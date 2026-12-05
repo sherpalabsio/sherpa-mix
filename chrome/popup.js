@@ -14,11 +14,7 @@ const STAGES = {
   },
   processing: {
     label: "finishing on the server",
-    mark: svg('<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>', 2.4),
-  },
-  starting: {
-    label: "starting the download",
-    mark: svg('<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>', 2.4),
+    mark: svg('<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>', 2.2),
   },
   failed: { label: "failed", mark: "!" },
   on_server: { label: "on the server", mark: svg('<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>') },
@@ -137,13 +133,17 @@ async function loadQueue() {
 }
 
 // Grey ring that fills dark as the download goes, with the percent inside, as on the phone.
+// Before the download starts it is the empty ring with dots inside.
 function progressRing(pct) {
   const c = 2 * Math.PI * 11;
+  const inside = pct == null
+    ? [7.5, 12, 16.5].map((x) => `<circle cx="${x}" cy="12" r="1.3" fill="currentColor"/>`).join("")
+    : `<text x="12" y="14.5" text-anchor="middle" font-size="7" font-weight="700" fill="currentColor">${pct}%</text>`;
   return `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
     <circle cx="12" cy="12" r="11" fill="none" stroke="currentColor" stroke-opacity="0.15" stroke-width="2"/>
     <circle cx="12" cy="12" r="11" fill="none" stroke="currentColor" stroke-width="2"
-      stroke-dasharray="${(c * pct) / 100} ${c}" transform="rotate(-90 12 12)"/>
-    <text x="12" y="14.5" text-anchor="middle" font-size="7" font-weight="700" fill="currentColor">${pct}%</text>
+      stroke-dasharray="${(c * (pct || 0)) / 100} ${c}" transform="rotate(-90 12 12)"/>
+    ${inside}
   </svg>`;
 }
 
@@ -155,14 +155,14 @@ function queueRow(item) {
   const stage = document.createElement("span");
   stage.className = `badge ${item.stage}`;
   stage.title = STAGES[item.stage].label;
-  const busy = item.raising ? STAGES.raising : item.processing ? STAGES.processing
-    : item.stage === "downloading" && item.progress == null ? STAGES.starting : null;
+  const busy = item.raising ? STAGES.raising : item.processing ? STAGES.processing : null;
   if (busy) {
     stage.title = busy.label;
     stage.innerHTML = busy.mark;
     if (busy === STAGES.processing) stage.classList.add("spin");
   } else if (item.stage === "downloading") {
     stage.classList.add("ring");
+    if (item.progress == null) stage.title = "starting the download";
     stage.innerHTML = progressRing(item.progress);
   } else stage.innerHTML = STAGES[item.stage].mark;
 
