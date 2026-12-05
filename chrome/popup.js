@@ -169,14 +169,22 @@ const THUMB = (filled) => svg(
 const CROSS = svg('<path d="M18 6 6 18M6 6l12 12"/>', 2.4);
 
 async function loadListened() {
-  const items = await api("/items?list=listened");
-  const decided = (i) => !!(i.credited_at || i.skipped_at);
-  items.sort((a, b) => decided(a) - decided(b)); // still to decide on top
-  const box = $("listened-list");
+  const items = await api("/items?list=listened"); // newest listen first
+  const rated = (i) => !!(i.credited_at || i.skipped_at);
+  fillList($("unrated-list"), items.filter((i) => !rated(i)), "All rated.");
+  fillList($("rated-list"), items.filter(rated), "Nothing rated yet.");
+}
+
+function fillList(box, items, emptyText) {
   box.replaceChildren();
-  if (!items.length) box.innerHTML = '<div class="empty">Nothing listened yet.</div>';
+  if (!items.length) box.innerHTML = `<div class="empty">${emptyText}</div>`;
   for (const item of items) box.append(listenedRow(item));
 }
+
+$("playlist").onclick = (e) => {
+  e.preventDefault();
+  chrome.tabs.create({ url: e.currentTarget.href });
+};
 
 function listenedRow(item) {
   const row = document.createElement("div");

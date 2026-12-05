@@ -325,6 +325,26 @@ label input {
   font-weight: 700;
 }
 
+.section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.small-link {
+  margin-top: 18px;
+  color: var(--grey);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+
+.small-link:hover {
+  color: var(--ink);
+}
+
 button.mark {
   display: flex;
   align-items: center;
