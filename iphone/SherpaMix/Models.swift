@@ -12,6 +12,7 @@ struct Item: Codable, Identifiable, Equatable {
     var durationSeconds: Int?
     var folder: String
     var progress: Int?
+    var raising: Bool?
     var onPhoneAt: String?
     var listenedAt: String?
     var pinnedAt: String?
@@ -71,7 +72,7 @@ struct Folder: Codable {
 
 /// Where a video is on its way to the phone, as shown on its row.
 enum RowState: Equatable {
-    case onPhone, phoneDownloading(Int), serverDownloading(Int?), onServer, waiting, failed
+    case onPhone, phoneDownloading(Int), serverDownloading(Int?), serverRaising, onServer, waiting, failed
 }
 
 enum Fmt {

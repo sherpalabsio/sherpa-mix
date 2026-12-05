@@ -13,13 +13,15 @@ log = logging.getLogger(__name__)
 _wake = threading.Event()
 # Percent done of the item downloading right now, keyed by item id. In memory only.
 progress: dict[int, int] = {}
+# Ids of items being made louder right now. In memory only.
+raising: set[int] = set()
 
 
 def wake() -> None:
     _wake.set()
 
 
-def fetch(url: str, youtube_id: str, out_dir: Path, on_progress=lambda pct: None) -> dict:
+def fetch(url: str, youtube_id: str, out_dir: Path, on_progress=lambda pct: None, on_raise=lambda: None) -> dict:
     """Download the audio as m4a (plays natively on iPhone). Returns the video's details."""
     opts = {
         "format": "bestaudio[ext=m4a]/bestaudio",
@@ -34,7 +36,7 @@ def fetch(url: str, youtube_id: str, out_dir: Path, on_progress=lambda pct: None
     }
     with yt_dlp.YoutubeDL(opts) as ydl:
         info = ydl.extract_info(url, download=True)
-    raised_from = raise_quiet(Path(info["requested_downloads"][0]["filepath"]))
+    raised_from = raise_quiet(Path(info["requested_downloads"][0]["filepath"]), on_raise)
     upload_date = info.get("upload_date")  # "YYYYMMDD"
     return {
         "title": info.get("title"),
@@ -63,11 +65,12 @@ def loudness(path: Path) -> float:
     return float(re.findall(r"I:\s+(-?[\d.]+) LUFS", out)[-1])
 
 
-def raise_quiet(path: Path) -> float | None:
+def raise_quiet(path: Path, on_raise=lambda: None) -> float | None:
     """Make a very quiet file as loud as normal videos. Returns how loud it was, or None if left alone."""
     before = loudness(path)
     if before >= QUIET:
         return None
+    on_raise()
     tmp = path.with_suffix(".loud" + path.suffix)
     subprocess.run(
         ["ffmpeg", "-v", "error", "-y", "-i", str(path), "-vn",
@@ -101,6 +104,7 @@ def process_one(fetch=fetch) -> bool:
         meta = fetch(
             item["url"], item["youtube_id"], db.audio_dir(),
             on_progress=lambda pct: progress.__setitem__(item["id"], pct),
+            on_raise=lambda: raising.add(item["id"]),
         )
     except Exception as e:
         log.exception("download failed for item %s", item["id"])
@@ -111,6 +115,7 @@ def process_one(fetch=fetch) -> bool:
         return True
     finally:
         progress.pop(item["id"], None)
+        raising.discard(item["id"])
 
     with db.session() as conn:
         updated = conn.execute(

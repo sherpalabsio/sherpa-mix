@@ -74,7 +74,7 @@ def test_video_deleted_mid_download_leaves_no_file(client):
     add(client, "jNQXAC9IVRw", "Tech")
     tech = folders(client)[0]["id"]
 
-    def delete_while_downloading(url, youtube_id, out_dir, on_progress=None):
+    def delete_while_downloading(url, youtube_id, out_dir, on_progress=None, on_raise=None):
         client.delete(f"/folders/{tech}", headers=AUTH)
         return fake_fetch(url, youtube_id, out_dir)
 

@@ -83,6 +83,9 @@ struct Badge: View {
             case .serverDownloading(nil), .onServer, .waiting:
                 Circle().stroke(Color(white: 0.71), lineWidth: 2)
                 Image(systemName: "cloud").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.grey)
+            case .serverRaising:
+                Circle().stroke(Theme.ink, lineWidth: 2)
+                Image(systemName: "speaker.wave.2.fill").font(.system(size: 10, weight: .semibold))
             case .failed:
                 Circle().stroke(Color(white: 0.71), lineWidth: 2)
                 Image(systemName: "exclamationmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.grey)
@@ -98,6 +101,7 @@ struct Badge: View {
         switch state {
         case .onPhone: "On phone"
         case .phoneDownloading, .serverDownloading: "Downloading"
+        case .serverRaising: "Making louder"
         case .onServer, .waiting: "Still on the server"
         case .failed: "Download failed"
         }

@@ -26,6 +26,8 @@ final class Player: ObservableObject {
     private var positionKey: String?
     private var boostKey: String?
     private let booster = Booster()
+    /// When the loaded file was written, to notice a fresh copy of it.
+    private var loadedStamp: Date?
 
     init() {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
@@ -35,9 +37,9 @@ final class Player: ObservableObject {
         setUpRemote()
     }
 
-    /// Loads the video, paused. The one already loaded stays as it is.
+    /// Loads the video, paused. The one already loaded stays as it is, unless its file was downloaded again.
     func open(_ item: Item) {
-        guard current?.id != item.id else { return }
+        guard current?.id != item.id || Self.stamp(Files.audio(item.id)) != loadedStamp else { return }
         load(Files.audio(item.id), key: "pos.\(item.id)", duration: item.durationSeconds, mode: .spokenAudio,
              boostKey: "boost.\(item.id)")
         current = item
@@ -88,6 +90,7 @@ final class Player: ObservableObject {
         current = nil
         track = nil
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: mode)
+        loadedStamp = Self.stamp(url)
         let playerItem = AVPlayerItem(url: url)
         player.replaceCurrentItem(with: playerItem)
         self.boostKey = boostKey
@@ -103,6 +106,10 @@ final class Player: ObservableObject {
         endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: playerItem, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.finished() }
         }
+    }
+
+    private static func stamp(_ url: URL) -> Date? {
+        try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
     }
 
     func toggle() {

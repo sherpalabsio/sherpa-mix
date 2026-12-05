@@ -16,7 +16,7 @@ def client(tmp_path, monkeypatch):
     return TestClient(app)  # not used as a context manager, so no real downloader thread
 
 
-def fake_fetch(url, youtube_id, out_dir, on_progress=None):
+def fake_fetch(url, youtube_id, out_dir, on_progress=None, on_raise=None):
     (out_dir / f"{youtube_id}.m4a").write_bytes(b"audio")
     return {
         "title": "Me at the zoo",

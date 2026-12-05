@@ -66,7 +66,7 @@ final class Store: ObservableObject {
         if Files.hasAudio(item.id) { return .onPhone }
         if let percent = phoneProgress[item.id] { return .phoneDownloading(percent) }
         switch item.status {
-        case "downloading": return .serverDownloading(item.progress)
+        case "downloading": return item.raising == true ? .serverRaising : .serverDownloading(item.progress)
         case "failed": return .failed
         case "ready": return .onServer
         default: return .waiting

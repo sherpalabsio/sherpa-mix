@@ -70,6 +70,7 @@ def item_out(row) -> dict:
     del item["folder_id"], item["file_name"]
     item["stage"] = stage(item)
     item["progress"] = downloader.progress.get(item["id"]) if item["status"] == "downloading" else None
+    item["raising"] = item["id"] in downloader.raising
     item["audio_url"] = f"/items/{item['id']}/audio" if item["status"] == "ready" else None
     return item
 
