@@ -12,9 +12,13 @@ const STAGES = {
     label: "making louder",
     mark: svg('<path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/>', 2),
   },
-  trimming: {
-    label: "cutting the silent start",
-    mark: svg('<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88"/><path d="M14.47 14.48 20 20"/><path d="M8.12 8.12 12 12"/>', 2),
+  processing: {
+    label: "finishing on the server",
+    mark: svg('<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>', 2.4),
+  },
+  starting: {
+    label: "starting the download",
+    mark: svg('<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>', 2.4),
   },
   failed: { label: "failed", mark: "!" },
   on_server: { label: "on the server", mark: svg('<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>') },
@@ -132,6 +136,17 @@ async function loadQueue() {
   for (const item of items) box.append(queueRow(item));
 }
 
+// Grey ring that fills dark as the download goes, with the percent inside, as on the phone.
+function progressRing(pct) {
+  const c = 2 * Math.PI * 11;
+  return `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+    <circle cx="12" cy="12" r="11" fill="none" stroke="currentColor" stroke-opacity="0.15" stroke-width="2"/>
+    <circle cx="12" cy="12" r="11" fill="none" stroke="currentColor" stroke-width="2"
+      stroke-dasharray="${(c * pct) / 100} ${c}" transform="rotate(-90 12 12)"/>
+    <text x="12" y="14.5" text-anchor="middle" font-size="7" font-weight="700" fill="currentColor">${pct}%</text>
+  </svg>`;
+}
+
 function queueRow(item) {
   const row = document.createElement("div");
   row.className = item.stage === "on_phone" ? "row done" : "row";
@@ -140,12 +155,16 @@ function queueRow(item) {
   const stage = document.createElement("span");
   stage.className = `badge ${item.stage}`;
   stage.title = STAGES[item.stage].label;
-  const busy = item.trimming ? STAGES.trimming : item.raising ? STAGES.raising : null;
+  const busy = item.raising ? STAGES.raising : item.processing ? STAGES.processing
+    : item.stage === "downloading" && item.progress == null ? STAGES.starting : null;
   if (busy) {
     stage.title = busy.label;
     stage.innerHTML = busy.mark;
-  } else if (item.stage === "downloading") stage.textContent = item.progress != null ? `${item.progress}%` : "…";
-  else stage.innerHTML = STAGES[item.stage].mark;
+    if (busy === STAGES.processing) stage.classList.add("spin");
+  } else if (item.stage === "downloading") {
+    stage.classList.add("ring");
+    stage.innerHTML = progressRing(item.progress);
+  } else stage.innerHTML = STAGES[item.stage].mark;
 
   const name = document.createElement("span");
   name.className = "name";

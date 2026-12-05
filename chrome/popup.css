@@ -294,6 +294,20 @@ label input {
   color: var(--ink);
 }
 
+.badge.ring {
+  border: none;
+}
+
+.badge.spin svg {
+  animation: spin 2s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .empty {
   margin-bottom: 4px;
   color: var(--grey);
