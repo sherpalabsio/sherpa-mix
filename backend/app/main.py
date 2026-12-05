@@ -189,15 +189,24 @@ def item_back_to_todo(item_id: int) -> dict:
 @api.post("/items/{item_id}/credited")
 def credit_item(item_id: int) -> dict:
     """Watched and liked on YouTube, so the author got the view."""
-    with db.session() as conn:
-        conn.execute("update items set credited_at = coalesce(credited_at, datetime('now')) where id = ?", (item_id,))
-        return get_item(conn, item_id)
+    return set_credit(item_id, "credited_at = coalesce(credited_at, datetime('now')), skipped_at = null")
+
+
+@api.post("/items/{item_id}/skipped")
+def skip_item(item_id: int) -> dict:
+    """Not worth a view on YouTube."""
+    return set_credit(item_id, "skipped_at = coalesce(skipped_at, datetime('now')), credited_at = null")
 
 
 @api.post("/items/{item_id}/uncredited")
 def uncredit_item(item_id: int) -> dict:
+    """Back to still to decide."""
+    return set_credit(item_id, "credited_at = null, skipped_at = null")
+
+
+def set_credit(item_id: int, change: str) -> dict:
     with db.session() as conn:
-        conn.execute("update items set credited_at = null where id = ?", (item_id,))
+        conn.execute(f"update items set {change} where id = ?", (item_id,))
         return get_item(conn, item_id)
 
 

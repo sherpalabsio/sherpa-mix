@@ -59,12 +59,17 @@ def test_credit_and_uncredit(client):
     item = add(client)
     assert item["credited_at"] is None
     assert client.post(f"/items/{item['id']}/credited", headers=AUTH).json()["credited_at"]
-    assert client.post(f"/items/{item['id']}/uncredited", headers=AUTH).json()["credited_at"] is None
+    skipped = client.post(f"/items/{item['id']}/skipped", headers=AUTH).json()
+    assert skipped["skipped_at"] and skipped["credited_at"] is None
+    back = client.post(f"/items/{item['id']}/uncredited", headers=AUTH).json()
+    assert back["credited_at"] is None and back["skipped_at"] is None
     assert client.post("/items/999/credited", headers=AUTH).status_code == 404
 
 
-def test_old_database_gets_the_credit_column(client):
+def test_old_database_gets_the_credit_columns(client):
     with db.session() as conn:
         conn.execute("alter table items drop column credited_at")
+        conn.execute("alter table items drop column skipped_at")
     db.init()
-    assert add(client)["credited_at"] is None
+    item = add(client)
+    assert item["credited_at"] is None and item["skipped_at"] is None

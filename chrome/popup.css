@@ -223,7 +223,7 @@ label input {
 }
 
 .row.done .name,
-.row.credited .name {
+.row.decided .name {
   color: var(--soft);
 }
 
@@ -325,23 +325,29 @@ label input {
   font-weight: 700;
 }
 
-button.credit {
+button.mark {
   display: flex;
   align-items: center;
-  padding: 4px;
+  padding: 3px;
   border: none;
   background: none;
   color: var(--ink);
   cursor: pointer;
 }
 
-button.credit svg {
-  width: 16px;
-  height: 16px;
+button.mark svg {
+  width: 15px;
+  height: 15px;
 }
 
-.row.credited button.credit {
-  color: var(--soft);
+.row.decided button.mark,
+button.mark:hover {
+  color: #b5b5b5;
+}
+
+.row.credited button.like,
+.row.skipped button.skip {
+  color: var(--ink);
 }
 
 .row button.delete {

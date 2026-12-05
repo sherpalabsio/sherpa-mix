@@ -29,7 +29,8 @@ create table if not exists items (
   on_phone_at text,
   listened_at text,
   pinned_at text,
-  credited_at text
+  credited_at text,
+  skipped_at text
 );
 
 -- Music and audiobooks, uploaded by hand. A folder is an album or playlist, or one book.
@@ -85,6 +86,8 @@ def init() -> None:
             conn.execute("alter table items add column pinned_at text")
         if "credited_at" not in columns:
             conn.execute("alter table items add column credited_at text")
+        if "skipped_at" not in columns:
+            conn.execute("alter table items add column skipped_at text")
 
 
 @contextmanager
