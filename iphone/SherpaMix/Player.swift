@@ -14,6 +14,8 @@ final class Player: ObservableObject {
     @Published private(set) var isPlaying = false
     @Published private(set) var time: Double = 0
     @Published private(set) var duration: Double = 0
+    /// How loud past the phone's maximum: 0 is off, then x2, x4, x8. Kept per video and per folder.
+    @Published private(set) var boost = 0
 
     var onFinished: ((Item) -> Void)?
 
@@ -22,6 +24,8 @@ final class Player: ObservableObject {
     private var endObserver: NSObjectProtocol?
     private var lastSaved: Double = 0
     private var positionKey: String?
+    private var boostKey: String?
+    private let booster = Booster()
 
     init() {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
@@ -34,7 +38,8 @@ final class Player: ObservableObject {
     /// Loads the video, paused. The one already loaded stays as it is.
     func open(_ item: Item) {
         guard current?.id != item.id else { return }
-        load(Files.audio(item.id), key: "pos.\(item.id)", duration: item.durationSeconds, mode: .spokenAudio)
+        load(Files.audio(item.id), key: "pos.\(item.id)", duration: item.durationSeconds, mode: .spokenAudio,
+             boostKey: "boost.\(item.id)")
         current = item
         trackFolder = nil
         updateNowPlaying()
@@ -45,7 +50,7 @@ final class Player: ObservableObject {
         trackFolder = folder
         guard self.track?.id != track.id else { return }
         load(Files.track(track), key: folder.isBook ? "pos.t\(track.id)" : nil, duration: track.durationSeconds,
-             mode: folder.isBook ? .spokenAudio : .default)
+             mode: folder.isBook ? .spokenAudio : .default, boostKey: "boost.f\(folder.id)")
         self.track = track
         if folder.isBook {
             Bookmarks.set(folder.id, track.id)
@@ -76,7 +81,7 @@ final class Player: ObservableObject {
         if wasPlaying { toggle() }
     }
 
-    private func load(_ url: URL, key: String?, duration seconds: Int?, mode: AVAudioSession.Mode) {
+    private func load(_ url: URL, key: String?, duration seconds: Int?, mode: AVAudioSession.Mode, boostKey: String) {
         savePosition()
         player.pause()
         isPlaying = false
@@ -85,6 +90,9 @@ final class Player: ObservableObject {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: mode)
         let playerItem = AVPlayerItem(url: url)
         player.replaceCurrentItem(with: playerItem)
+        self.boostKey = boostKey
+        setBoost(UserDefaults.standard.integer(forKey: boostKey))
+        Task { [booster] in playerItem.audioMix = await booster.mix(for: playerItem.asset) }
         positionKey = key
         duration = Double(seconds ?? 0)
         time = key.map(Positions.get(key:)) ?? 0
@@ -113,6 +121,17 @@ final class Player: ObservableObject {
     /// Starts playing, if it isn't already.
     func play() {
         if !isPlaying { toggle() }
+    }
+
+    /// Next boost level, back to off after the loudest.
+    func cycleBoost() {
+        setBoost((boost + 1) % Booster.levels.count)
+        if let boostKey { UserDefaults.standard.set(boost, forKey: boostKey) }
+    }
+
+    private func setBoost(_ level: Int) {
+        boost = Booster.levels.indices.contains(level) ? level : 0
+        booster.gain = Booster.levels[boost]
     }
 
     func skip(_ seconds: Double) { seek(to: time + seconds) }

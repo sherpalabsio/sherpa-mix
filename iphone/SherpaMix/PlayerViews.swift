@@ -88,10 +88,13 @@ struct PlayerView: View {
                 }
                 .frame(maxWidth: .infinity)
 
-                Button { noteBox = .new(Int(player.time)) } label: {
-                    Label("Note", systemImage: "pencil")
+                HStack(spacing: 10) {
+                    Button { noteBox = .new(Int(player.time)) } label: {
+                        Label("Note", systemImage: "pencil")
+                    }
+                    .buttonStyle(BlockButtonStyle(filled: false))
+                    BoostButton()
                 }
-                .buttonStyle(BlockButtonStyle(filled: false))
                 .padding(.horizontal, 20)
             }
             .padding(.bottom, 16)
@@ -337,6 +340,19 @@ struct TimeRuler: View {
             }
             if !Task.isCancelled { exact = nil }
         }
+    }
+}
+
+/// Louder than the phone's maximum, for quiet files. Each tap goes up a step, then back to off.
+struct BoostButton: View {
+    @EnvironmentObject var player: Player
+
+    var body: some View {
+        let level = Booster.levels[player.boost]
+        Button { player.cycleBoost() } label: {
+            Label(level > 1 ? "Boost ×\(Int(level))" : "Boost", systemImage: "speaker.wave.3.fill")
+        }
+        .buttonStyle(BlockButtonStyle(filled: level > 1))
     }
 }
 

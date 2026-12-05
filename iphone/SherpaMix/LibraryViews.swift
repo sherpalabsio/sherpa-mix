@@ -358,7 +358,9 @@ struct TrackPlayerView: View {
                     jumpButton(1)
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.bottom, 24)
+
+                BoostButton()
+                    .padding(.horizontal, 20)
             }
             .padding(.bottom, 16)
             .background(Theme.background.ignoresSafeArea())
