@@ -189,7 +189,7 @@ struct ListScreen: View {
         ItemRow(item: item, listened: listened, last: last)
             .onTapGesture { tap(item) }
             .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                Button { store.setPinned(item, !item.pinned) } label: {
+                Button { togglePin(item) } label: {
                     Label(item.pinned ? "Unpin" : "Pin", systemImage: item.pinned ? "pin.slash" : "pin")
                 }
                 .tint(Theme.ink)
@@ -203,6 +203,15 @@ struct ListScreen: View {
             .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
+    }
+
+    /// Lets the swipe close first, then slides the row to its new place.
+    private func togglePin(_ item: Item) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
+                store.setPinned(item, !item.pinned)
+            }
+        }
     }
 
     /// The pinned section ends with a gap, when there are unpinned videos below it.
