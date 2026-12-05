@@ -1,5 +1,7 @@
 """Background downloader. One video at a time, so other apps on the box stay fast."""
+import json
 import logging
+import subprocess
 import threading
 from pathlib import Path
 
@@ -32,6 +34,7 @@ def fetch(url: str, youtube_id: str, out_dir: Path, on_progress=lambda pct: None
     }
     with yt_dlp.YoutubeDL(opts) as ydl:
         info = ydl.extract_info(url, download=True)
+    raised_from = raise_quiet(Path(info["requested_downloads"][0]["filepath"]))
     upload_date = info.get("upload_date")  # "YYYYMMDD"
     return {
         "title": info.get("title"),
@@ -41,7 +44,42 @@ def fetch(url: str, youtube_id: str, out_dir: Path, on_progress=lambda pct: None
         else None,
         "duration_seconds": info.get("duration"),
         "file_name": Path(info["requested_downloads"][0]["filepath"]).name,
+        "raised_from_lufs": raised_from,
     }
+
+
+# Normal YouTube videos sit around -14 LUFS (loudness); much quieter ones get raised to this.
+TARGET = -16
+QUIET = -20
+
+
+def loudness(path: Path, extra: str = "") -> dict:
+    """ffmpeg's loudness measurement of the file, as its JSON report."""
+    out = subprocess.run(
+        ["ffmpeg", "-hide_banner", "-nostats", "-i", str(path),
+         "-af", f"loudnorm=I={TARGET}:TP=-1.5:LRA=11{extra}:print_format=json", "-f", "null", "-"],
+        capture_output=True, text=True, check=True,
+    ).stderr
+    return json.loads(out[out.rindex("{"):out.rindex("}") + 1])
+
+
+def raise_quiet(path: Path) -> float | None:
+    """Make a very quiet file as loud as normal videos. Returns how loud it was, or None if left alone."""
+    m = loudness(path)
+    if float(m["input_i"]) >= QUIET:
+        return None
+    measured = (f":measured_I={m['input_i']}:measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}"
+                f":measured_thresh={m['input_thresh']}:offset={m['target_offset']}")
+    tmp = path.with_suffix(".loud" + path.suffix)
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-i", str(path), "-vn",
+         "-af", f"loudnorm=I={TARGET}:TP=-1.5:LRA=11{measured}", "-ar", "44100",
+         "-c:a", "aac", "-b:a", "160k", str(tmp)],
+        check=True,
+    )
+    tmp.replace(path)
+    log.info("raised quiet audio %s from %s LUFS", path.name, m["input_i"])
+    return float(m["input_i"])
 
 
 def _report(d: dict, on_progress) -> None:
@@ -80,8 +118,8 @@ def process_one(fetch=fetch) -> bool:
         updated = conn.execute(
             """update items set status = 'ready', title = :title, channel = :channel,
                published_on = :published_on, duration_seconds = :duration_seconds,
-               file_name = :file_name where id = :id""",
-            {**meta, "id": item["id"]},
+               file_name = :file_name, raised_from_lufs = :raised_from_lufs where id = :id""",
+            {"raised_from_lufs": None, **meta, "id": item["id"]},
         ).rowcount
     if not updated:  # deleted (with its folder) while downloading: drop the file too
         (db.audio_dir() / meta["file_name"]).unlink(missing_ok=True)

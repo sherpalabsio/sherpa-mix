@@ -186,3 +186,14 @@ def test_progress_tells_which_folder_the_video_is_in(client):
     assert client.get("/progress", params={"url": ZOO}, headers=AUTH).json()["folder"] == "Tech"
     other = "https://www.youtube.com/watch?v=abcdefghijk"
     assert client.get("/progress", params={"url": other}, headers=AUTH).json()["folder"] is None
+
+
+def test_quiet_audio_is_raised_and_normal_left_alone(tmp_path):
+    import subprocess
+    quiet, normal = tmp_path / "quiet.m4a", tmp_path / "normal.m4a"
+    for path, volume in ((quiet, 0.04), (normal, 6)):
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"sine=duration=5,volume={volume}",
+                        "-c:a", "aac", str(path)], check=True)
+    assert downloader.raise_quiet(quiet) < downloader.QUIET
+    assert abs(float(downloader.loudness(quiet)["input_i"]) - downloader.TARGET) < 1.5
+    assert downloader.raise_quiet(normal) is None
