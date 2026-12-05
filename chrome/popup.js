@@ -159,11 +159,81 @@ function queueRow(item) {
   return row;
 }
 
+// ---- listened: give the author the view and the like on YouTube ----
+
+const HEART = (filled) => svg(
+  '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"'
+    + (filled ? ' fill="currentColor"' : "") + "/>",
+  2,
+);
+
+async function loadListened() {
+  const items = await api("/items?list=listened");
+  items.sort((a, b) => !!a.credited_at - !!b.credited_at); // still to do on top
+  const box = $("listened-list");
+  box.replaceChildren();
+  if (!items.length) box.innerHTML = '<div class="empty">Nothing listened yet.</div>';
+  for (const item of items) box.append(listenedRow(item));
+}
+
+function listenedRow(item) {
+  const row = document.createElement("div");
+  row.className = item.credited_at ? "row credited" : "row";
+
+  const name = document.createElement("a");
+  name.className = "name";
+  name.href = item.url;
+  name.title = item.title || item.url;
+  name.textContent = item.title || item.youtube_id;
+  name.onclick = (e) => {
+    e.preventDefault();
+    chrome.tabs.create({ url: item.url });
+  };
+
+  const folder = document.createElement("span");
+  folder.className = "folder";
+  folder.textContent = item.folder;
+
+  const credit = document.createElement("button");
+  credit.className = "credit";
+  credit.innerHTML = HEART(!!item.credited_at);
+  credit.title = item.credited_at ? "Watched and liked on YouTube" : "Mark as watched and liked on YouTube";
+  credit.onclick = async () => {
+    showError(null);
+    try {
+      await api(`/items/${item.id}/${item.credited_at ? "uncredited" : "credited"}`, { method: "POST" });
+      await loadListened();
+    } catch (err) {
+      showError(err);
+    }
+  };
+
+  row.append(credit, name, folder);
+  return row;
+}
+
+// ---- tabs ----
+
+let tab = "main";
+
+function showTab(name) {
+  tab = name;
+  chrome.storage.local.set({ tab });
+  for (const b of $("tabs").children) b.classList.toggle("open", b.dataset.tab === tab);
+  $("main").hidden = tab !== "main";
+  $("listened").hidden = tab !== "listened";
+  if (tab === "listened") loadListened().catch(showError);
+}
+
+for (const b of $("tabs").children) b.onclick = () => showTab(b.dataset.tab);
+
 // ---- settings ----
 
 function showSettings(show) {
   $("settings-view").hidden = !show;
-  $("main").hidden = show;
+  $("tabs").hidden = show;
+  if (show) $("main").hidden = $("listened").hidden = true;
+  else showTab(tab);
   $("server").value = settings.server || "";
   $("token").value = settings.token || "";
   const connected = settings.server && settings.token;
@@ -293,8 +363,10 @@ async function start() {
 }
 
 (async () => {
-  settings = await chrome.storage.local.get(["server", "token"]);
+  settings = await chrome.storage.local.get(["server", "token", "tab"]);
+  tab = settings.tab || "main";
   await readTab();
   if (!settings.server || !settings.token) return showSettings(true);
+  showTab(tab);
   start();
 })();

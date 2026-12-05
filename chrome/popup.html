@@ -26,6 +26,11 @@
   </svg>
 
   <div class="content">
+    <div id="tabs" class="tabs">
+      <button class="tab" data-tab="main">Now</button>
+      <button class="tab" data-tab="listened">Listened</button>
+    </div>
+
     <div id="main">
       <h2 class="section-title">Add to</h2>
       <div id="video" class="empty">Open a YouTube video to add it.</div>
@@ -33,6 +38,10 @@
 
       <h2 class="section-title">Queue</h2>
       <div id="queue" class="queue"></div>
+    </div>
+
+    <div id="listened" hidden>
+      <div id="listened-list" class="queue"></div>
     </div>
 
     <div id="settings-view" hidden>

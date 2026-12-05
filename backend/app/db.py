@@ -28,7 +28,8 @@ create table if not exists items (
   added_at text not null default (datetime('now')),
   on_phone_at text,
   listened_at text,
-  pinned_at text
+  pinned_at text,
+  credited_at text
 );
 
 -- Music and audiobooks, uploaded by hand. A folder is an album or playlist, or one book.
@@ -82,6 +83,8 @@ def init() -> None:
         columns = [r["name"] for r in conn.execute("pragma table_info(items)")]
         if "pinned_at" not in columns:
             conn.execute("alter table items add column pinned_at text")
+        if "credited_at" not in columns:
+            conn.execute("alter table items add column credited_at text")
 
 
 @contextmanager

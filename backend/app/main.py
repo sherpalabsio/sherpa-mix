@@ -186,6 +186,21 @@ def item_back_to_todo(item_id: int) -> dict:
         return get_item(conn, item_id)
 
 
+@api.post("/items/{item_id}/credited")
+def credit_item(item_id: int) -> dict:
+    """Watched and liked on YouTube, so the author got the view."""
+    with db.session() as conn:
+        conn.execute("update items set credited_at = coalesce(credited_at, datetime('now')) where id = ?", (item_id,))
+        return get_item(conn, item_id)
+
+
+@api.post("/items/{item_id}/uncredited")
+def uncredit_item(item_id: int) -> dict:
+    with db.session() as conn:
+        conn.execute("update items set credited_at = null where id = ?", (item_id,))
+        return get_item(conn, item_id)
+
+
 @api.post("/items/{item_id}/pin")
 def pin_item(item_id: int) -> dict:
     with db.session() as conn:

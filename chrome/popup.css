@@ -67,6 +67,31 @@ button {
   padding: 0 16px;
 }
 
+/* Two tabs in the same small capitals, a thick bar under the open one. */
+.tabs {
+  display: flex;
+  gap: 18px;
+  margin-top: 6px;
+}
+
+.tab {
+  padding: 0 0 6px;
+  border: none;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--grey);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.tab.open {
+  border-bottom-color: var(--ink);
+  color: var(--ink);
+}
+
 /* Small spaced capitals with a short thick bar under them. */
 .section-title {
   margin: 18px 0 10px;
@@ -188,7 +213,17 @@ label input {
   border-bottom: none;
 }
 
-.row.done .name {
+.row a.name {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.row a.name:hover {
+  text-decoration: underline;
+}
+
+.row.done .name,
+.row.credited .name {
   color: var(--soft);
 }
 
@@ -288,6 +323,25 @@ label input {
 .folder-row .count {
   color: var(--grey);
   font-weight: 700;
+}
+
+button.credit {
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  border: none;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+button.credit svg {
+  width: 16px;
+  height: 16px;
+}
+
+.row.credited button.credit {
+  color: var(--soft);
 }
 
 .row button.delete {
