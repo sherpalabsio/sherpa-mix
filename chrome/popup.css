@@ -184,6 +184,10 @@ label input {
   font-size: 12px;
 }
 
+.queue .row:last-child {
+  border-bottom: none;
+}
+
 .row.done .name {
   color: var(--soft);
 }
