@@ -266,6 +266,14 @@ drop.ondrop = async e => {
 };
 
 async function addLoose(files) {
+  if (kind === "book") {  // a lone file is a whole book, named after the file
+    for (const file of files) {
+      if (!AUDIO.includes(file.name.split(".").pop().toLowerCase())) { queue(null, [file]); continue; }
+      const name = file.name.replace(/\.[^.]+$/, "").trim() || file.name;
+      try { queue(await makeFolder(name), [file]); } catch (err) { showError(err.message); }
+    }
+    return render();
+  }
   let id = target;
   if (!id) {
     const name = prompt("Which folder?");
