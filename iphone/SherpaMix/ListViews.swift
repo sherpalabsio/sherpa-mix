@@ -131,6 +131,10 @@ struct ListScreen: View {
     @EnvironmentObject var player: Player
     @AppStorage("folder") private var folder = "All"
     @AppStorage("showListened") private var showListened = false
+    /// The row whose swipe buttons are showing.
+    @State private var openRow: Int?
+    /// The row sliding to its new place after a pin, drawn over the others on its way.
+    @State private var moving: Int?
     var openPlayer: () -> Void
 
     var body: some View {
@@ -143,72 +147,71 @@ struct ListScreen: View {
                 Text(error).font(Theme.text(11, .semibold)).foregroundStyle(Theme.soft)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.top, 6)
             }
-            List {
-                ForEach(items) { item in
-                    row(item, listened: false, last: item.id == items.last?.id)
-                        .padding(.bottom, item.id == lastPinned(items) ? 18 : 0)
-                }
-                if items.isEmpty {
-                    Text("Nothing to listen to.")
-                        .font(Theme.text(11, .semibold)).tracking(2).textCase(.uppercase)
-                        .foregroundStyle(Theme.grey)
-                        .padding(.top, 24)
-                        .listRowSeparator(.hidden)
-                        .listRowBackground(Color.clear)
-                }
-                if !listened.isEmpty {
-                    Button { withAnimation { showListened.toggle() } } label: {
-                        HStack {
-                            Text("Listened · \(listened.count)")
-                                .font(Theme.text(10, .bold)).tracking(2.5).textCase(.uppercase)
-                            Spacer()
-                            Image(systemName: "chevron.down").font(.system(size: 12, weight: .bold))
-                                .rotationEffect(.degrees(showListened ? 180 : 0))
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(items) { item in
+                        row(item, listened: false, last: item.id == items.last?.id)
+                            .padding(.bottom, item.id == lastPinned(items) ? 18 : 0)
+                            .zIndex(item.id == moving ? 1 : 0)
+                    }
+                    if items.isEmpty {
+                        Text("Nothing to listen to.")
+                            .font(Theme.text(11, .semibold)).tracking(2).textCase(.uppercase)
+                            .foregroundStyle(Theme.grey)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.top, 24)
+                    }
+                    if !listened.isEmpty {
+                        Button { withAnimation { showListened.toggle() } } label: {
+                            HStack {
+                                Text("Listened · \(listened.count)")
+                                    .font(Theme.text(10, .bold)).tracking(2.5).textCase(.uppercase)
+                                Spacer()
+                                Image(systemName: "chevron.down").font(.system(size: 12, weight: .bold))
+                                    .rotationEffect(.degrees(showListened ? 180 : 0))
+                            }
+                            .foregroundStyle(Theme.ink)
+                            .frame(height: 48)
+                            .contentShape(Rectangle())
                         }
-                        .foregroundStyle(Theme.ink)
-                        .frame(height: 48)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.top, 14)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
-                    .listRowSeparator(.hidden)
-                    .listRowBackground(Color.clear)
-                    if showListened {
-                        ForEach(listened) { item in row(item, listened: true, last: item.id == listened.last?.id) }
+                        .buttonStyle(.plain)
+                        .padding(.top, 14)
+                        if showListened {
+                            ForEach(listened) { item in
+                                row(item, listened: true, last: item.id == listened.last?.id)
+                                    .zIndex(item.id == moving ? 1 : 0)
+                            }
+                        }
                     }
                 }
+                .padding(.horizontal, 16)
             }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
             .refreshable { await store.sync() }
         }
     }
 
     private func row(_ item: Item, listened: Bool, last: Bool) -> some View {
-        ItemRow(item: item, listened: listened, last: last)
-            .onTapGesture { tap(item) }
-            .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                Button { togglePin(item) } label: {
-                    Label(item.pinned ? "Unpin" : "Pin", systemImage: item.pinned ? "pin.slash" : "pin")
-                }
-                .tint(Theme.ink)
-            }
-            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                Button(role: .destructive) {
-                    player.stop(ifPlaying: item.id)
-                    store.delete(item)
-                } label: { Label("Delete", systemImage: "trash") }
-            }
-            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
-            .listRowSeparator(.hidden)
-            .listRowBackground(Color.clear)
+        SwipeRow(id: item.id, open: $openRow, pinned: item.pinned, lifted: item.id == moving,
+                 onTap: { tap(item) },
+                 onPin: { togglePin(item) },
+                 onDelete: {
+                     player.stop(ifPlaying: item.id)
+                     withAnimation(.snappy) { store.delete(item) }
+                 }) {
+            ItemRow(item: item, listened: listened, last: last)
+        }
     }
 
-    /// Moves the row to its new place right away, closing the swipe on the way.
+    /// The row slides to its new place while the swipe closes.
     private func togglePin(_ item: Item) {
-        withAnimation(.spring(response: 0.3, dampingFraction: 0.9)) {
+        var now = Transaction()
+        now.disablesAnimations = true
+        withTransaction(now) { moving = item.id }
+        withAnimation(.snappy(duration: 0.35)) {
+            openRow = nil
             store.setPinned(item, !item.pinned)
+        } completion: {
+            withAnimation(.easeOut(duration: 0.2)) { moving = nil }
         }
     }
 

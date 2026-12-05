@@ -18,6 +18,7 @@
 		99FC8D9D186C4023A7A4BF8A /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3183FF7A87812246CA40A3A /* SettingsView.swift */; };
 		A783FA13151FA794B7D8B9A9 /* API.swift in Sources */ = {isa = PBXBuildFile; fileRef = 175018EE491C21E12825002F /* API.swift */; };
 		B159C5E37BADD393BDB18721 /* ListViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7804310AAFC52D80E8844D2 /* ListViews.swift */; };
+		C4DEAB62EFA6165A9085A850 /* SwipeRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2E73D73373C737F6039B90F /* SwipeRow.swift */; };
 		CBAD3DD03DED508E0C70E5A4 /* montserrat-700.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 08560DA229E1CF1DE026A424 /* montserrat-700.ttf */; };
 		D20845C404AB9EF4D63D0236 /* NotesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF770A5495770D9D95EFE908 /* NotesView.swift */; };
 		D7C014F60432003E52097375 /* SherpaMixApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25AC97D3410BC4B909F4FDFD /* SherpaMixApp.swift */; };
@@ -49,6 +50,7 @@
 		D74380579E2A2B6C456A0992 /* Player.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Player.swift; sourceTree = "<group>"; };
 		D7804310AAFC52D80E8844D2 /* ListViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListViews.swift; sourceTree = "<group>"; };
 		EF770A5495770D9D95EFE908 /* NotesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesView.swift; sourceTree = "<group>"; };
+		F2E73D73373C737F6039B90F /* SwipeRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwipeRow.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -69,6 +71,7 @@
 				B3183FF7A87812246CA40A3A /* SettingsView.swift */,
 				25AC97D3410BC4B909F4FDFD /* SherpaMixApp.swift */,
 				3329F6AFBF7E9420EDBC99CA /* Store.swift */,
+				F2E73D73373C737F6039B90F /* SwipeRow.swift */,
 				415075481D26CDCDDA7E60EB /* Theme.swift */,
 				C2FCCFD7C90585FE5E3C7AB2 /* Fonts */,
 			);
@@ -199,6 +202,7 @@
 				99FC8D9D186C4023A7A4BF8A /* SettingsView.swift in Sources */,
 				D7C014F60432003E52097375 /* SherpaMixApp.swift in Sources */,
 				1D9B467BF3C06DBB5775388F /* Store.swift in Sources */,
+				C4DEAB62EFA6165A9085A850 /* SwipeRow.swift in Sources */,
 				083A320D3B55204BFAB89AED /* Theme.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -260,7 +264,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MARKETING_VERSION = 0.1.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
@@ -338,7 +342,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MARKETING_VERSION = 0.1.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
