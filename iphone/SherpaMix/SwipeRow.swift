@@ -32,10 +32,10 @@ struct SwipeRow<Content: View>: View {
             .shadow(color: .black.opacity(lifted ? 0.12 : 0), radius: 8, y: 2)
             .offset(x: offset)
             .background(alignment: .leading) {
-                action(pinned ? "Unpin" : "Pin", pinned ? "pin.slash" : "pin", Theme.ink, max(offset, 0)) { pin() }
+                action(pinned ? "Unpin" : "Pin", pinned ? "pin.slash.fill" : "pin.fill", Theme.ink, max(offset, 0)) { pin() }
             }
             .background(alignment: .trailing) {
-                action("Delete", "trash", .red, max(-offset, 0)) {
+                action("Delete", "trash.fill", .red, max(-offset, 0)) {
                     open = nil
                     onDelete()
                 }
@@ -51,15 +51,19 @@ struct SwipeRow<Content: View>: View {
     private func action(_ title: String, _ icon: String, _ color: Color, _ w: CGFloat,
                         _ run: @escaping () -> Void) -> some View {
         Button(action: run) {
-            VStack(spacing: 4) {
-                Image(systemName: icon).font(.system(size: 15, weight: .semibold))
-                Text(title).font(Theme.text(10, .semibold))
+            // A pill that stretches with the drag, its name under it, like the phone's own lists.
+            VStack(spacing: 5) {
+                Image(systemName: icon).font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: max(w - 12, 0), height: 40)
+                    .background(color, in: Capsule())
+                Text(title).font(Theme.text(11)).foregroundStyle(Theme.grey).fixedSize()
             }
-            .foregroundStyle(.white)
             .frame(width: w)
             .frame(maxHeight: .infinity)
-            .background(color)
+            .contentShape(Rectangle())
         }
+        .accessibilityLabel(title)
         .buttonStyle(.plain)
         .opacity(w > 1 && !lifted ? 1 : 0)
     }
