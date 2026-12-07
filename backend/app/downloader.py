@@ -149,6 +149,10 @@ def add_missing_captions() -> None:
             cut = (info.get("duration") or 0) - duration(path)
             save_captions(path, lines, cut if cut > 1 else 0)
         note = "older download, captions added later" if lines is not None else why
+        if why and why.startswith(("captions failed", "no details")):
+            log.info("captions for older item %s: %s; trying again next start", row["id"], why)
+            time.sleep(30)
+            continue
         with db.session() as conn:
             conn.execute("update items set hook_note = ? where id = ?", (note, row["id"]))
         log.info("captions for older item %s: %s", row["id"], note)
