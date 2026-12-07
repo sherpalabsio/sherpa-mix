@@ -41,9 +41,11 @@ def fetch(url: str, youtube_id: str, out_dir: Path, on_progress=lambda pct: None
     }
     with yt_dlp.YoutubeDL(opts) as ydl:
         info = ydl.extract_info(url, download=True)
-        lines = fetch_captions(ydl, info)
+        lines, why = fetch_captions(ydl, info)
     path = Path(info["requested_downloads"][0]["filepath"])
     cut = cut_hook(path, lines)
+    hook_note = f"cut {cut:.1f}s hook" if cut else why or "no hook found"
+    log.info("hook check for %s: %s", youtube_id, hook_note)
     cut += trim_silent_start(path)
     if lines is not None:
         db.captions_path(path.name).write_text(json.dumps(
@@ -60,6 +62,7 @@ def fetch(url: str, youtube_id: str, out_dir: Path, on_progress=lambda pct: None
         "duration_seconds": info.get("duration") and round(info["duration"] - cut),
         "file_name": Path(info["requested_downloads"][0]["filepath"]).name,
         "raised_from_lufs": raised_from,
+        "hook_note": hook_note,
     }
 
 
@@ -118,9 +121,9 @@ def raise_quiet(path: Path, on_raise=lambda: None) -> float | None:
 CAPTION_TRIES = 3
 
 
-def fetch_captions(ydl, info: dict) -> list[tuple[float, str]] | None:
+def fetch_captions(ydl, info: dict) -> tuple[list[tuple[float, str]] | None, str | None]:
     """The video's captions as (start second, text) lines; uploaded ones first, then
-    YouTube's automatic ones. None when there are none or YouTube keeps refusing."""
+    YouTube's automatic ones. Without captions: None and the reason."""
     lang = info.get("language") or "en"
     track = None
     for source in ("subtitles", "automatic_captions"):
@@ -130,7 +133,7 @@ def fetch_captions(ydl, info: dict) -> list[tuple[float, str]] | None:
         if track:
             break
     if not track:
-        return None
+        return None, f"no captions ({lang})"
     for attempt in range(CAPTION_TRIES):
         try:
             events = json.loads(ydl.urlopen(track["url"]).read())["events"]
@@ -138,14 +141,14 @@ def fetch_captions(ydl, info: dict) -> list[tuple[float, str]] | None:
         except Exception as e:
             log.warning("captions for %s failed (try %d): %s", info.get("id"), attempt + 1, e)
             if attempt == CAPTION_TRIES - 1:
-                return None
+                return None, f"captions failed {CAPTION_TRIES} times: {str(e)[:200]}"
             time.sleep(2 ** (attempt + 1))
     lines = []
     for e in events:
         text = " ".join("".join(s.get("utf8", "") for s in e.get("segs") or []).split())
         if text:
             lines.append((e["tStartMs"] / 1000, text))
-    return lines
+    return lines, None
 
 
 # A hook is clips from later in the video played at the start. Opening lines that are said
@@ -259,8 +262,9 @@ def process_one(fetch=fetch) -> bool:
         updated = conn.execute(
             """update items set status = 'ready', title = :title, channel = :channel,
                published_on = :published_on, duration_seconds = :duration_seconds,
-               file_name = :file_name, raised_from_lufs = :raised_from_lufs where id = :id""",
-            {"raised_from_lufs": None, **meta, "id": item["id"]},
+               file_name = :file_name, raised_from_lufs = :raised_from_lufs,
+               hook_note = :hook_note where id = :id""",
+            {"raised_from_lufs": None, "hook_note": None, **meta, "id": item["id"]},
         ).rowcount
     if not updated:  # deleted (with its folder) while downloading: drop the file too
         db.remove_audio(meta["file_name"])

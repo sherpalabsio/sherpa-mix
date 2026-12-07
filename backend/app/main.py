@@ -1,3 +1,4 @@
+import logging
 import os
 import re
 import shutil
@@ -20,6 +21,10 @@ async def lifespan(_app):
     library.find_all_covers()
     yield
 
+
+# Our own info lines (hook cut, audio raised) go to the server log; other libraries stay quiet.
+logging.basicConfig(format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+logging.getLogger("app").setLevel(logging.INFO)
 
 app = FastAPI(title="sherpa_mix", lifespan=lifespan)
 # The Chrome extension calls the server from its own page; every call still needs the password.

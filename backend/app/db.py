@@ -31,7 +31,8 @@ create table if not exists items (
   pinned_at text,
   credited_at text,
   skipped_at text,
-  raised_from_lufs real
+  raised_from_lufs real,
+  hook_note text
 );
 
 -- Music and audiobooks, uploaded by hand. A folder is an album or playlist, or one book.
@@ -102,6 +103,9 @@ def init() -> None:
         # How loud a very quiet video was before the server raised it to normal; null if left alone.
         if "raised_from_lufs" not in columns:
             conn.execute("alter table items add column raised_from_lufs real")
+        # What the downloader did about a hook at the start, for debugging a file that wasn't cut.
+        if "hook_note" not in columns:
+            conn.execute("alter table items add column hook_note text")
 
 
 @contextmanager
