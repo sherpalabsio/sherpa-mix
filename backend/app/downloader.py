@@ -49,7 +49,7 @@ def fetch(url: str, youtube_id: str, out_dir: Path, on_progress=lambda pct: None
     cut += trim_silent_start(path)
     if lines is not None:
         db.captions_path(path.name).write_text(json.dumps(
-            [[max(0, round(t - cut, 2)), text] for t, text in lines if t >= cut - 0.5]
+            [[max(0, round(t - cut, 2)), round(end - cut, 2), text] for t, end, text in lines if end > cut]
         ))
     raised_from = raise_quiet(path, on_raise)
     upload_date = info.get("upload_date")  # "YYYYMMDD"
@@ -121,8 +121,8 @@ def raise_quiet(path: Path, on_raise=lambda: None) -> float | None:
 CAPTION_TRIES = 3
 
 
-def fetch_captions(ydl, info: dict) -> tuple[list[tuple[float, str]] | None, str | None]:
-    """The video's captions as (start second, text) lines; uploaded ones first, then
+def fetch_captions(ydl, info: dict) -> tuple[list[tuple[float, float, str]] | None, str | None]:
+    """The video's captions as (start second, end second, text) lines; uploaded ones first, then
     YouTube's automatic ones. Without captions: None and the reason."""
     lang = info.get("language") or "en"
     track = None
@@ -147,7 +147,8 @@ def fetch_captions(ydl, info: dict) -> tuple[list[tuple[float, str]] | None, str
     for e in events:
         text = " ".join("".join(s.get("utf8", "") for s in e.get("segs") or []).split())
         if text:
-            lines.append((e["tStartMs"] / 1000, text))
+            start = e["tStartMs"] / 1000
+            lines.append((start, start + e.get("dDurationMs", 0) / 1000, text))
     return lines, None
 
 
@@ -161,13 +162,13 @@ def _words(text: str) -> list[str]:
     return re.findall(r"[a-z0-9']+", text.lower())
 
 
-def find_hook_end(lines: list[tuple[float, str]]) -> float:
+def find_hook_end(lines: list[tuple[float, float, str]]) -> float:
     """Second where the real video starts after a hook, or 0 if there is no hook."""
-    later = [w for t, text in lines if t > HOOK_SEARCH for w in _words(text)]
+    later = [w for t, _, text in lines if t > HOOK_SEARCH for w in _words(text)]
     seen = {tuple(later[i:i + 4]) for i in range(len(later) - 3)}
     repeats = 0
     last = None
-    for i, (t, text) in enumerate(lines):
+    for i, (t, _, text) in enumerate(lines):
         if t > HOOK_SEARCH or (last is not None and t - lines[last][0] > HOOK_GAP) or (last is None and t > 10):
             break
         w = _words(text)
@@ -180,7 +181,7 @@ def find_hook_end(lines: list[tuple[float, str]]) -> float:
     return lines[last + 1][0]
 
 
-def cut_hook(path: Path, lines: list[tuple[float, str]] | None) -> float:
+def cut_hook(path: Path, lines: list[tuple[float, float, str]] | None) -> float:
     """Cut a hook at the start. Returns the seconds cut (0 if none)."""
     cut = find_hook_end(lines) if lines else 0
     if not cut:

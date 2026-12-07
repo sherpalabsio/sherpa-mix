@@ -5,9 +5,9 @@ TALK = [f"w{n}a w{n}b w{n}c w{n}d w{n}e w{n}f" for n in range(200)]  # every lin
 
 def video(opening):
     """Opening lines, then the real talk one line every 5 seconds."""
-    lines = [(i * 4.0, text) for i, text in enumerate(opening)]
+    lines = [(i * 4.0, i * 4.0 + 4, text) for i, text in enumerate(opening)]
     start = len(opening) * 4.0
-    return lines + [(start + i * 5.0, text) for i, text in enumerate(TALK)]
+    return lines + [(start + i * 5.0, start + i * 5.0 + 5, text) for i, text in enumerate(TALK)]
 
 
 def test_hook_of_clips_from_later_is_found():

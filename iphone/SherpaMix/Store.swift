@@ -146,6 +146,7 @@ final class Store: ObservableObject {
         serverUsage = try? await API.get("/usage")
         await startDownloads()
         await fetchThumbs()
+        await fetchCaptions()
         await fetchCovers()
         removeOldAudio()
         removeOldTracks()
@@ -245,6 +246,17 @@ final class Store: ObservableObject {
         objectWillChange.send()
     }
 
+    /// Captions are small, so every video's are kept, like thumbnails.
+    private func fetchCaptions() async {
+        for item in todo + listened where item.hasCaptions == true
+            && !FileManager.default.fileExists(atPath: Files.captions(item.youtubeId).path) {
+            if let data = try? await API.send("/items/\(item.id)/captions") {
+                Files.makeDirs()
+                try? data.write(to: Files.captions(item.youtubeId))
+            }
+        }
+    }
+
     /// Book covers: fetched when new or changed; old ones go.
     private func fetchCovers() async {
         var fetched = false
@@ -280,10 +292,12 @@ final class Store: ObservableObject {
         removeOldThumbs()
     }
 
-    /// Thumbnails go when their video is gone from both lists.
+    /// Thumbnails and captions go when their video is gone from both lists.
     private func removeOldThumbs() {
         let known = Set((todo + listened).map(\.youtubeId))
-        let files = (try? FileManager.default.contentsOfDirectory(at: Files.thumbDir, includingPropertiesForKeys: nil)) ?? []
+        let files = [Files.thumbDir, Files.captionsDir].flatMap {
+            (try? FileManager.default.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil)) ?? []
+        }
         for file in files where !known.contains(file.deletingPathExtension().lastPathComponent) {
             try? FileManager.default.removeItem(at: file)
         }

@@ -188,6 +188,17 @@ def test_progress_tells_which_folder_the_video_is_in(client):
     assert client.get("/progress", params={"url": other}, headers=AUTH).json()["folder"] is None
 
 
+def test_captions_are_served_when_the_video_has_them(client):
+    item_id = add(client).json()["id"]
+    downloader.process_one(fetch=fake_fetch)
+    assert client.get(f"/items/{item_id}", headers=AUTH).json()["has_captions"] is False
+    assert client.get(f"/items/{item_id}/captions", headers=AUTH).status_code == 404
+
+    db.captions_path("jNQXAC9IVRw.m4a").write_text('[[0, 2.5, "All right"]]')
+    assert client.get(f"/items/{item_id}", headers=AUTH).json()["has_captions"] is True
+    assert client.get(f"/items/{item_id}/captions", headers=AUTH).json() == [[0, 2.5, "All right"]]
+
+
 def test_quiet_audio_is_raised_and_normal_left_alone(tmp_path):
     import subprocess
     quiet, normal = tmp_path / "quiet.m4a", tmp_path / "normal.m4a"

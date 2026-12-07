@@ -8,6 +8,7 @@ struct PlayerView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var dragging: Double?
     @State private var noteBox: NoteBox?
+    @State private var captions: Captions?
 
     var body: some View {
         if let item = player.current {
@@ -16,6 +17,10 @@ struct PlayerView: View {
                     .frame(maxWidth: .infinity)
                     .frame(height: 160)
                     .clipped()
+                    .overlay(alignment: .bottom) {
+                        if let line = captions?.line(at: dragging ?? player.time) { CaptionLine(text: line) }
+                    }
+                    .task(id: item.id) { captions = Captions(youtubeId: item.youtubeId) }
 
                 VStack(alignment: .leading, spacing: 10) {
                     Text(item.displayTitle.uppercased())
@@ -105,6 +110,24 @@ struct PlayerView: View {
         } else {
             Color.clear.onAppear { dismiss() }
         }
+    }
+}
+
+/// The line being said, over the picture like a video's subtitles.
+struct CaptionLine: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(Theme.text(14, .semibold))
+            .foregroundStyle(.white)
+            .multilineTextAlignment(.center)
+            .lineLimit(2)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(Color.black.opacity(0.75))
+            .padding(.horizontal, 16)
+            .padding(.bottom, 10)
     }
 }
 

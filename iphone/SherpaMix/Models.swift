@@ -16,6 +16,7 @@ struct Item: Codable, Identifiable, Equatable {
     var onPhoneAt: String?
     var listenedAt: String?
     var pinnedAt: String?
+    var hasCaptions: Bool?
 
     var pinned: Bool { pinnedAt != nil }
 
@@ -121,10 +122,12 @@ enum Files {
     static let thumbDir = docs.appendingPathComponent("thumbs", isDirectory: true)
     static let libraryDir = docs.appendingPathComponent("library", isDirectory: true)
     static let coverDir = docs.appendingPathComponent("covers", isDirectory: true)
+    static let captionsDir = docs.appendingPathComponent("captions", isDirectory: true)
     static let cache = docs.appendingPathComponent("lists.json")
 
     static func audio(_ id: Int) -> URL { audioDir.appendingPathComponent("\(id).m4a") }
     static func thumb(_ youtubeId: String) -> URL { thumbDir.appendingPathComponent("\(youtubeId).jpg") }
+    static func captions(_ youtubeId: String) -> URL { captionsDir.appendingPathComponent("\(youtubeId).json") }
     static func hasAudio(_ id: Int) -> Bool { FileManager.default.fileExists(atPath: audio(id).path) }
     static func track(_ track: Track) -> URL { libraryDir.appendingPathComponent("\(track.id)\(track.ext)") }
     static func hasTrack(_ track: Track) -> Bool { FileManager.default.fileExists(atPath: self.track(track).path) }
@@ -136,9 +139,31 @@ enum Files {
     }
 
     static func makeDirs() {
-        for dir in [audioDir, thumbDir, libraryDir, coverDir] {
+        for dir in [audioDir, thumbDir, libraryDir, coverDir, captionsDir] {
             try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         }
+    }
+}
+
+/// What's said in a video, line by line, timed to its audio.
+struct Captions {
+    struct Line { let start: Double, end: Double, text: String }
+    let lines: [Line]
+
+    init?(youtubeId: String) {
+        guard let data = try? Data(contentsOf: Files.captions(youtubeId)),
+              let rows = try? JSONSerialization.jsonObject(with: data) as? [[Any]] else { return nil }
+        lines = rows.compactMap { row in
+            guard row.count == 3, let start = row[0] as? Double, let end = row[1] as? Double,
+                  let text = row[2] as? String else { return nil }
+            return Line(start: start, end: end, text: text)
+        }
+    }
+
+    /// The line being said at this second, if any.
+    func line(at time: Double) -> String? {
+        guard let line = lines.last(where: { $0.start <= time }), line.end > time else { return nil }
+        return line.text
     }
 }
 

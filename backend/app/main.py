@@ -78,6 +78,7 @@ def item_out(row) -> dict:
     item["raising"] = item["id"] in downloader.raising
     item["processing"] = item["id"] in downloader.processing
     item["audio_url"] = f"/items/{item['id']}/audio" if item["status"] == "ready" else None
+    item["has_captions"] = bool(row["file_name"]) and db.captions_path(row["file_name"]).exists()
     return item
 
 
@@ -154,6 +155,16 @@ def item_audio(item_id: int) -> FileResponse:
     if row["status"] != "ready":
         raise HTTPException(409, f"audio not ready, status is {row['status']}")
     return FileResponse(db.audio_dir() / row["file_name"], media_type="audio/mp4")
+
+
+@api.get("/items/{item_id}/captions")
+def item_captions(item_id: int) -> FileResponse:
+    """The video's captions as [start second, end second, text] lines, timed to the audio."""
+    with db.session() as conn:
+        row = conn.execute("select file_name from items where id = ?", (item_id,)).fetchone()
+    if not row or not row["file_name"] or not db.captions_path(row["file_name"]).exists():
+        raise HTTPException(404, "no captions")
+    return FileResponse(db.captions_path(row["file_name"]), media_type="application/json")
 
 
 @api.post("/items/{item_id}/retry")
