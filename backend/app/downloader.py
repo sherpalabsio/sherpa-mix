@@ -48,9 +48,7 @@ def fetch(url: str, youtube_id: str, out_dir: Path, on_progress=lambda pct: None
     log.info("hook check for %s: %s", youtube_id, hook_note)
     cut += trim_silent_start(path)
     if lines is not None:
-        db.captions_path(path.name).write_text(json.dumps(
-            [[max(0, round(t - cut, 2)), round(end - cut, 2), text] for t, end, text in lines if end > cut]
-        ))
+        save_captions(path, lines, cut)
     raised_from = raise_quiet(path, on_raise)
     upload_date = info.get("upload_date")  # "YYYYMMDD"
     return {
@@ -119,6 +117,42 @@ def raise_quiet(path: Path, on_raise=lambda: None) -> float | None:
 
 
 CAPTION_TRIES = 3
+
+
+def save_captions(path: Path, lines: list[tuple[float, float, str]], cut: float) -> None:
+    """Keep the captions next to the audio, timed to it after `cut` seconds were cut from the start."""
+    db.captions_path(path.name).write_text(json.dumps(
+        [[max(0, round(t - cut, 2)), round(end - cut, 2), text] for t, end, text in lines if end > cut]
+    ))
+
+
+def add_missing_captions() -> None:
+    """Videos downloaded before captions were kept get them now. Whatever was cut from the start
+    back then is the difference between the video's length on YouTube and the file's."""
+    with db.session() as conn:
+        rows = conn.execute(
+            "select id, url, file_name from items where status = 'ready' and hook_note is null"
+            " and file_name is not null"
+        ).fetchall()
+    for row in rows:
+        path = db.audio_dir() / row["file_name"]
+        if not path.exists():
+            continue
+        try:
+            with yt_dlp.YoutubeDL({"quiet": True, "no_warnings": True, "skip_download": True,
+                                   "remote_components": ["ejs:github"]}) as ydl:
+                info = ydl.extract_info(row["url"], download=False)
+                lines, why = fetch_captions(ydl, info)
+        except Exception as e:
+            lines, why = None, f"no details from YouTube: {str(e)[:200]}"
+        if lines is not None:
+            cut = (info.get("duration") or 0) - duration(path)
+            save_captions(path, lines, cut if cut > 1 else 0)
+        note = "older download, captions added later" if lines is not None else why
+        with db.session() as conn:
+            conn.execute("update items set hook_note = ? where id = ?", (note, row["id"]))
+        log.info("captions for older item %s: %s", row["id"], note)
+        time.sleep(5)  # gentle on YouTube
 
 
 def fetch_captions(ydl, info: dict) -> tuple[list[tuple[float, float, str]] | None, str | None]:
@@ -284,3 +318,4 @@ def start() -> None:
     with db.session() as conn:
         conn.execute("update items set status = 'queued' where status = 'downloading'")
     threading.Thread(target=_run_forever, name="downloader", daemon=True).start()
+    threading.Thread(target=add_missing_captions, name="old-captions", daemon=True).start()
