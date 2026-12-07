@@ -25,6 +25,9 @@
   `MontserratThin-Bold`. The same `.ttf` files are copied in `chrome/fonts/`.
 - Build check: `xcodebuild -project iphone/SherpaMix.xcodeproj -scheme SherpaMix
   -destination 'generic/platform=iOS' -quiet build`.
+- Installing on Peter's phone: always re-sign first, so the app gets a fresh 7 days (free Apple
+  account). Delete the cached profiles in `~/Library/Developer/Xcode/UserData/Provisioning Profiles`,
+  build with `-allowProvisioningUpdates`, then `xcrun devicectl device install app`.
 - Trying it in the simulator (iPhone SE device named `SherpaSE`):
   - Local server: `SHERPA_MIX_DATA_DIR=<temp dir> SHERPA_MIX_TOKEN=t uvicorn app.main:app --port 8765`
     from `backend/`.
