@@ -1,8 +1,10 @@
 """Background downloader. One video at a time, so other apps on the box stay fast."""
+import json
 import logging
 import re
 import subprocess
 import threading
+import time
 from pathlib import Path
 
 import yt_dlp
@@ -39,8 +41,14 @@ def fetch(url: str, youtube_id: str, out_dir: Path, on_progress=lambda pct: None
     }
     with yt_dlp.YoutubeDL(opts) as ydl:
         info = ydl.extract_info(url, download=True)
+        lines = fetch_captions(ydl, info)
     path = Path(info["requested_downloads"][0]["filepath"])
-    cut = trim_silent_start(path)
+    cut = cut_hook(path, lines)
+    cut += trim_silent_start(path)
+    if lines is not None:
+        db.captions_path(path.name).write_text(json.dumps(
+            [[max(0, round(t - cut, 2)), text] for t, text in lines if t >= cut - 0.5]
+        ))
     raised_from = raise_quiet(path, on_raise)
     upload_date = info.get("upload_date")  # "YYYYMMDD"
     return {
@@ -105,6 +113,83 @@ def raise_quiet(path: Path, on_raise=lambda: None) -> float | None:
     tmp.replace(path)
     log.info("raised quiet audio %s from %s LUFS", path.name, before)
     return before
+
+
+CAPTION_TRIES = 3
+
+
+def fetch_captions(ydl, info: dict) -> list[tuple[float, str]] | None:
+    """The video's captions as (start second, text) lines; uploaded ones first, then
+    YouTube's automatic ones. None when there are none or YouTube keeps refusing."""
+    lang = info.get("language") or "en"
+    track = None
+    for source in ("subtitles", "automatic_captions"):
+        tracks = info.get(source) or {}
+        found = tracks.get(lang) or tracks.get(f"{lang}-orig") or tracks.get("en")
+        track = next((t for t in found or [] if t.get("ext") == "json3"), None)
+        if track:
+            break
+    if not track:
+        return None
+    for attempt in range(CAPTION_TRIES):
+        try:
+            events = json.loads(ydl.urlopen(track["url"]).read())["events"]
+            break
+        except Exception as e:
+            log.warning("captions for %s failed (try %d): %s", info.get("id"), attempt + 1, e)
+            if attempt == CAPTION_TRIES - 1:
+                return None
+            time.sleep(2 ** (attempt + 1))
+    lines = []
+    for e in events:
+        text = " ".join("".join(s.get("utf8", "") for s in e.get("segs") or []).split())
+        if text:
+            lines.append((e["tStartMs"] / 1000, text))
+    return lines
+
+
+# A hook is clips from later in the video played at the start. Opening lines that are said
+# again later count as hook; the hook ends after HOOK_GAP seconds with no such line.
+HOOK_SEARCH = 180
+HOOK_GAP = 20
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"[a-z0-9']+", text.lower())
+
+
+def find_hook_end(lines: list[tuple[float, str]]) -> float:
+    """Second where the real video starts after a hook, or 0 if there is no hook."""
+    later = [w for t, text in lines if t > HOOK_SEARCH for w in _words(text)]
+    seen = {tuple(later[i:i + 4]) for i in range(len(later) - 3)}
+    repeats = 0
+    last = None
+    for i, (t, text) in enumerate(lines):
+        if t > HOOK_SEARCH or (last is not None and t - lines[last][0] > HOOK_GAP) or (last is None and t > 10):
+            break
+        w = _words(text)
+        grams = [tuple(w[j:j + 4]) for j in range(len(w) - 3)]
+        if grams and sum(g in seen for g in grams) >= len(grams) / 2:
+            repeats += 1
+            last = i
+    if repeats < 3 or last + 1 >= len(lines):
+        return 0
+    return lines[last + 1][0]
+
+
+def cut_hook(path: Path, lines: list[tuple[float, str]] | None) -> float:
+    """Cut a hook at the start. Returns the seconds cut (0 if none)."""
+    cut = find_hook_end(lines) if lines else 0
+    if not cut:
+        return 0
+    tmp = path.with_suffix(".hook" + path.suffix)
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-ss", f"{cut:.2f}", "-i", str(path), "-vn", "-c", "copy", str(tmp)],
+        check=True,
+    )
+    tmp.replace(path)
+    log.info("cut a %.1fs hook from the start of %s", cut, path.name)
+    return cut
 
 
 # A silent start this long or longer gets cut, keeping a short lead-in before the sound.
@@ -178,7 +263,7 @@ def process_one(fetch=fetch) -> bool:
             {"raised_from_lufs": None, **meta, "id": item["id"]},
         ).rowcount
     if not updated:  # deleted (with its folder) while downloading: drop the file too
-        (db.audio_dir() / meta["file_name"]).unlink(missing_ok=True)
+        db.remove_audio(meta["file_name"])
     return True
 
 

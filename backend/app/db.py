@@ -73,6 +73,16 @@ def audio_dir() -> Path:
     return data_dir() / "audio"
 
 
+def captions_path(file_name: str) -> Path:
+    return audio_dir() / (Path(file_name).stem + ".captions.json")
+
+
+def remove_audio(file_name: str) -> None:
+    """Deletes a video's audio file and its captions."""
+    (audio_dir() / file_name).unlink(missing_ok=True)
+    captions_path(file_name).unlink(missing_ok=True)
+
+
 def library_dir() -> Path:
     return data_dir() / "library"
 

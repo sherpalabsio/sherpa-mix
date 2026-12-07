@@ -235,7 +235,7 @@ def delete_item(item_id: int) -> None:
             return
         conn.execute("delete from items where id = ?", (item_id,))
     if row["file_name"]:
-        (db.audio_dir() / row["file_name"]).unlink(missing_ok=True)
+        db.remove_audio(row["file_name"])
 
 
 class MoveItem(BaseModel):
@@ -337,7 +337,7 @@ def delete_folder(folder_id: int) -> list[dict]:
         conn.execute("delete from items where folder_id = ?", (folder_id,))
         conn.execute("delete from folders where id = ?", (folder_id,))
         for name in files:
-            (db.audio_dir() / name).unlink(missing_ok=True)
+            db.remove_audio(name)
         return _folders(conn)
 
 
