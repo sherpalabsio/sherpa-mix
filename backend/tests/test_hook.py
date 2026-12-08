@@ -19,5 +19,26 @@ def test_video_without_hook_is_left_alone():
     assert find_hook_end(video(["hello and welcome to the show everyone", "today we talk about cars"])) == 0
 
 
+def test_short_opening_said_again_later_is_not_a_hook():
+    assert find_hook_end(video([TALK[150], TALK[90], TALK[120], "hello and welcome everyone to the show"])) == 0
+
+
 def test_one_early_repeat_is_not_a_hook():
     assert find_hook_end(video([TALK[150], "hello and welcome to the show everyone"])) == 0
+
+
+def test_captions_move_up_over_cut_parts_and_lines_inside_them_go():
+    from app.downloader import shift_captions
+    lines = [(0, 5, "hook"), (10, 12, "before"), (20, 25, "sponsor"), (24, 32, "across the cut end"), (40, 42, "after")]
+    assert shift_captions(lines, [(0, 5), (18, 30)]) == [
+        (5, 7, "before"), (13, 15, "across the cut end"), (23, 25, "after"),
+    ]
+
+
+def test_parts_are_cut_out_of_the_audio(tmp_path):
+    import subprocess
+    from app.downloader import cut_parts, duration
+    path = tmp_path / "a.m4a"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=duration=60", "-c:a", "aac", str(path)], check=True)
+    cut_parts(path, [(0, 10), (30, 45)])
+    assert abs(duration(path) - 35) < 0.3

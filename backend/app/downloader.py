@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 
 import yt_dlp
+from yt_dlp.postprocessor.sponsorblock import SponsorBlockPP
 
 from . import db
 
@@ -42,13 +43,23 @@ def fetch(url: str, youtube_id: str, out_dir: Path, on_progress=lambda pct: None
     with yt_dlp.YoutubeDL(opts) as ydl:
         info = ydl.extract_info(url, download=True)
         lines, why = fetch_captions(ydl, info)
+        parts, sponsor_note = sponsor_parts(ydl, info)
     path = Path(info["requested_downloads"][0]["filepath"])
-    cut = cut_hook(path, lines)
-    hook_note = f"cut {cut:.1f}s hook" if cut else why or "no hook found"
-    log.info("hook check for %s: %s", youtube_id, hook_note)
-    cut += trim_silent_start(path)
+    notes = [sponsor_note]
+    if parts:
+        cut_parts(path, parts)
+        lines = lines and shift_captions(lines, parts)
+    if parts and parts[0][0] == 0:
+        notes.append("start cut by SponsorBlock")
+    else:  # our own guess at a hook, from the captions
+        cut = cut_hook(path, lines)
+        notes.append(f"cut {cut:.1f}s hook" if cut else why or "no hook found")
+        lines = lines and shift_captions(lines, [(0, cut)])
+    silence = trim_silent_start(path)
     if lines is not None:
-        save_captions(path, lines, cut)
+        save_captions(path, shift_captions(lines, [(0, silence)]))
+    hook_note = "; ".join(notes)
+    log.info("cuts for %s: %s", youtube_id, hook_note)
     raised_from = raise_quiet(path, on_raise)
     upload_date = info.get("upload_date")  # "YYYYMMDD"
     return {
@@ -57,7 +68,7 @@ def fetch(url: str, youtube_id: str, out_dir: Path, on_progress=lambda pct: None
         "published_on": f"{upload_date[:4]}-{upload_date[4:6]}-{upload_date[6:]}"
         if upload_date
         else None,
-        "duration_seconds": info.get("duration") and round(info["duration"] - cut),
+        "duration_seconds": round(duration(path)),
         "file_name": Path(info["requested_downloads"][0]["filepath"]).name,
         "raised_from_lufs": raised_from,
         "hook_note": hook_note,
@@ -119,11 +130,72 @@ def raise_quiet(path: Path, on_raise=lambda: None) -> float | None:
 CAPTION_TRIES = 3
 
 
-def save_captions(path: Path, lines: list[tuple[float, float, str]], cut: float) -> None:
-    """Keep the captions next to the audio, timed to it after `cut` seconds were cut from the start."""
-    db.captions_path(path.name).write_text(json.dumps(
-        [[max(0, round(t - cut, 2)), round(end - cut, 2), text] for t, end, text in lines if end > cut]
-    ))
+def save_captions(path: Path, lines: list[tuple[float, float, str]]) -> None:
+    """Keep the captions next to the audio."""
+    db.captions_path(path.name).write_text(json.dumps([list(line) for line in lines]))
+
+
+def shift_captions(lines: list[tuple[float, float, str]], parts: list[tuple[float, float]]) -> list:
+    """Caption times after these (start, end) parts were cut out. Lines said only in a cut part go."""
+    def move(t: float) -> float:
+        gone = 0
+        for start, end in parts:
+            if t >= end:
+                gone += end - start
+            elif t > start:
+                return start - gone
+        return t - gone
+
+    moved = [(round(move(start), 2), round(move(end), 2), text) for start, end, text in lines]
+    return [line for line in moved if line[1] - line[0] > 0.2]
+
+
+# Everything people can mark on SponsorBlock as skippable.
+SKIP = ["sponsor", "selfpromo", "interaction", "intro", "outro", "preview", "hook", "filler", "music_offtopic"]
+
+
+def sponsor_parts(ydl, info: dict) -> tuple[list[tuple[float, float]], str]:
+    """Parts people marked on SponsorBlock to skip, joined where they touch, in order; and a note."""
+    try:
+        _, info = SponsorBlockPP(ydl, SKIP).run(info)
+    except Exception as e:
+        return [], f"SponsorBlock failed: {str(e)[:200]}"
+    marks = [c for c in info.get("sponsorblock_chapters") or [] if c.get("type") == "skip"]
+    parts = []
+    for start, end in sorted((c["start_time"], c["end_time"]) for c in marks):
+        if parts and start <= parts[-1][1]:
+            parts[-1] = (parts[-1][0], max(parts[-1][1], end))
+        else:
+            parts.append((start, end))
+    if not parts:
+        return [], "no SponsorBlock marks"
+    total = sum(end - start for start, end in parts)
+    # A bad mark could swallow the video; then trust none of them.
+    if info.get("duration") and total > info["duration"] / 2:
+        return [], f"SponsorBlock marks ignored, they cover {total:.0f}s"
+    kinds = ", ".join(sorted({c["category"] for c in marks}))
+    return parts, f"SponsorBlock cut {len(parts)} parts, {total:.0f}s ({kinds})"
+
+
+def cut_parts(path: Path, parts: list[tuple[float, float]]) -> None:
+    """Cut these (start, end) seconds out of the audio."""
+    length = duration(path)
+    keep, pos = [], 0.0
+    for start, end in parts:
+        if start > pos:
+            keep.append((pos, start))
+        pos = end
+    if pos < length - 0.5:
+        keep.append((pos, length))
+    listing = path.with_suffix(".parts.txt")
+    listing.write_text("".join(f"file '{path.name}'\ninpoint {a:.3f}\noutpoint {b:.3f}\n" for a, b in keep))
+    tmp = path.with_suffix(".cut" + path.suffix)
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(listing), "-c", "copy", str(tmp)],
+        check=True,
+    )
+    listing.unlink()
+    tmp.replace(path)
 
 
 def add_missing_captions() -> None:
@@ -147,7 +219,7 @@ def add_missing_captions() -> None:
             lines, why = None, f"no details from YouTube: {str(e)[:200]}"
         if lines is not None:
             cut = (info.get("duration") or 0) - duration(path)
-            save_captions(path, lines, cut if cut > 1 else 0)
+            save_captions(path, shift_captions(lines, [(0, cut if cut > 1 else 0)]))
         note = "older download, captions added later" if lines is not None else why
         if why and why.startswith(("captions failed", "no details")):
             log.info("captions for older item %s: %s; trying again next start", row["id"], why)
@@ -194,6 +266,8 @@ def fetch_captions(ydl, info: dict) -> tuple[list[tuple[float, float, str]] | No
 # again later count as hook; the hook ends after HOOK_GAP seconds with no such line.
 HOOK_SEARCH = 180
 HOOK_GAP = 20
+# Shorter "hooks" are usually the video's own opening lines, said again at the end.
+HOOK_MIN = 20
 
 
 def _words(text: str) -> list[str]:
@@ -214,7 +288,7 @@ def find_hook_end(lines: list[tuple[float, float, str]]) -> float:
         if grams and sum(g in seen for g in grams) >= len(grams) / 2:
             repeats += 1
             last = i
-    if repeats < 3 or last + 1 >= len(lines):
+    if repeats < 3 or last + 1 >= len(lines) or lines[last + 1][0] < HOOK_MIN:
         return 0
     return lines[last + 1][0]
 
