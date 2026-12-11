@@ -24,6 +24,7 @@ const STAGES = {
 let settings = {};
 let video = null; // { url, title } when the current tab is a YouTube video
 let videoFolder = null; // the folder that video is in, if it was added
+let videoItemId = null; // and its id, to delete it
 
 // ---- server ----
 
@@ -38,7 +39,7 @@ async function api(path, options = {}) {
   });
   if (res.status === 401) throw new Error("Wrong password. Check settings (⚙).");
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || `Server error ${res.status}`);
-  return res.json();
+  return res.status === 204 ? null : res.json();
 }
 
 // "mix.example.com/" -> "https://mix.example.com"
@@ -99,7 +100,7 @@ function folderButton(name) {
   b.className = "block";
   b.textContent = name;
   b.disabled = !video;
-  b.onclick = () => addTo(name);
+  b.onclick = () => (name === videoFolder ? removeVideo() : addTo(name));
   return b;
 }
 
@@ -116,11 +117,23 @@ async function addTo(folder) {
   }
 }
 
+// Clicking the folder the video is already in deletes it: server, phone, everywhere.
+async function removeVideo() {
+  showError(null);
+  try {
+    await api(`/items/${videoItemId}`, { method: "DELETE" });
+    await Promise.all([loadFolders(), loadQueue()]);
+  } catch (err) {
+    showError(err);
+  }
+}
+
 // ---- queue ----
 
 async function loadQueue() {
-  const { items, folder } = await api(video ? `/progress?url=${encodeURIComponent(video.url)}` : "/progress");
+  const { items, folder, item_id } = await api(video ? `/progress?url=${encodeURIComponent(video.url)}` : "/progress");
   videoFolder = folder;
+  videoItemId = item_id;
   markFolder();
 
   const box = $("queue");
