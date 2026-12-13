@@ -116,7 +116,7 @@ def test_parse_youtube_id(url, expected):
     assert parse_youtube_id(url) == expected
 
 
-def test_progress_lists_pending_first_then_last_five_on_phone(client):
+def test_progress_lists_pending_and_last_five_on_phone_newest_first(client):
     ids = [f"vid{n:08d}" for n in range(8)]
     for vid in ids:
         add(client, f"https://youtu.be/{vid}", "Tech")
@@ -128,7 +128,7 @@ def test_progress_lists_pending_first_then_last_five_on_phone(client):
     body = client.get("/progress", headers=AUTH).json()
     assert body["counts"] == {"waiting": 1, "downloading": 0, "failed": 0, "on_server": 1, "on_phone": 6}
     assert [i["stage"] for i in body["items"]] == ["waiting", "on_server"] + ["on_phone"] * 5
-    assert [i["id"] for i in body["items"]][2:] == [6, 5, 4, 3, 2]
+    assert [i["id"] for i in body["items"]] == [8, 7, 6, 5, 4, 3, 2]
 
 
 def test_retry_puts_failed_item_back_in_line(client):
@@ -166,7 +166,7 @@ def test_chrome_extension_may_call_the_server(client):
     assert res.headers["access-control-allow-origin"].startswith("chrome-extension://")
 
 
-def test_progress_shows_newest_first_within_each_group(client):
+def test_progress_shows_newest_added_first_whatever_the_stage(client):
     for vid in ["vid00000001", "vid00000002", "vid00000003", "vid00000004"]:
         add(client, f"https://youtu.be/{vid}", "Tech")
     downloader.process_one(fetch=fake_fetch)  # item 1 on the server
@@ -177,7 +177,7 @@ def test_progress_shows_newest_first_within_each_group(client):
 
     items = client.get("/progress", headers=AUTH).json()["items"]
     assert [(i["stage"], i["id"]) for i in items] == [
-        ("waiting", 4), ("on_server", 1), ("on_phone", 3), ("on_phone", 2)
+        ("waiting", 4), ("on_phone", 3), ("on_phone", 2), ("on_server", 1)
     ]
 
 

@@ -271,7 +271,8 @@ def move_item(item_id: int, body: MoveItem) -> dict:
 
 @api.get("/progress")
 def progress(url: str | None = None) -> dict:
-    """For the Chrome panel: everything still on its way to the phone, then the last 5 that made it.
+    """For the Chrome panel: everything still on its way to the phone and the last 5 that made it,
+    newest added first.
     With url, also the folder and id of that video, if it was added."""
     youtube_id = parse_youtube_id(url) if url else None
     with db.session() as conn:
@@ -281,16 +282,15 @@ def progress(url: str | None = None) -> dict:
             item_out(r)
             for r in conn.execute(ITEM_SELECT + " where items.on_phone_at is not null order by items.on_phone_at desc, items.id desc limit 5")
         ]
-    order = {"downloading": 0, "waiting": 1, "failed": 2, "on_server": 3}
-    # Within each group, newest added first. Ids grow with each add.
-    pending = sorted((i for i in rows if i["stage"] != "on_phone"), key=lambda i: (order[i["stage"]], -i["id"]))
-    done.sort(key=lambda i: -i["id"])
+    pending = [i for i in rows if i["stage"] != "on_phone"]
+    # Newest added on top. Ids grow with each add.
+    items = sorted(pending + done, key=lambda i: -i["id"])
     counts = {s: 0 for s in ("waiting", "downloading", "failed", "on_server", "on_phone")}
     for i in rows:
         counts[i["stage"]] += 1
     return {
         "counts": counts,
-        "items": pending + done,
+        "items": items,
         "folder": current["folder"] if current else None,
         "item_id": current["id"] if current else None,
     }
