@@ -70,7 +70,8 @@ struct RootView: View {
         .background(Theme.background.ignoresSafeArea())
         .preferredColorScheme(.light)
         .onAppear { if !Prefs.configured { tab = .settings } }
-        .sheet(isPresented: $showPlayer) { PlayerView() }
+        // Rows read the saved play spot directly, so redraw them when the player closes.
+        .sheet(isPresented: $showPlayer, onDismiss: { store.objectWillChange.send() }) { PlayerView() }
         .onReceive(poll) { _ in Task { await store.sync() } }
         // A video deleted on the server (say, with its folder) leaves the player too.
         // Checked a moment later: moving a video between the lists changes them one at a time.
