@@ -274,6 +274,104 @@ function listenedRow(item) {
   return row;
 }
 
+// ---- pods: the phone's list, each title opens the video on YouTube ----
+
+let podFolder = null;
+let podShowListened = false;
+
+function day(text) {
+  if (!text) return null;
+  const d = new Date(text.slice(0, 10));
+  if (isNaN(d)) return null;
+  const opts = { month: "short", day: "numeric" };
+  if (d.getFullYear() !== new Date().getFullYear()) opts.year = "numeric";
+  return d.toLocaleDateString("en-US", opts);
+}
+
+function length(seconds) {
+  if (!seconds) return null;
+  const m = Math.max(1, Math.round(seconds / 60));
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
+}
+
+// Pinned first, as on the phone.
+const pinnedFirst = (items) => [...items.filter((i) => i.pinned_at), ...items.filter((i) => !i.pinned_at)];
+
+async function loadPods() {
+  const [folders, todo, listened] = await Promise.all([
+    api("/folders"), api("/items?list=todo"), api("/items?list=listened"),
+  ]);
+  const names = folders.map((f) => f.name);
+  if (!names.includes(podFolder)) podFolder = names[0] || null;
+
+  const tabs = $("pod-folders");
+  tabs.replaceChildren();
+  for (const name of names) {
+    const b = document.createElement("button");
+    b.className = name === podFolder ? "pod-folder open" : "pod-folder";
+    b.textContent = name;
+    b.onclick = () => {
+      podFolder = name;
+      chrome.storage.local.set({ podFolder });
+      loadPods().catch(showError);
+    };
+    tabs.append(b);
+  }
+
+  const inFolder = (items) => items.filter((i) => i.folder === podFolder);
+  const todoRows = pinnedFirst(inFolder(todo).sort((a, b) =>
+    (a.published_on || "9999").localeCompare(b.published_on || "9999") || a.id - b.id));
+  const listenedRows = pinnedFirst(inFolder(listened)); // server sends newest listen first
+
+  const box = $("pod-list");
+  box.replaceChildren();
+  if (!todoRows.length) box.innerHTML = '<div class="empty">Nothing to listen to.</div>';
+  for (const item of todoRows) box.append(podRow(item, false));
+
+  const toggle = $("pod-listened-toggle");
+  toggle.hidden = !listenedRows.length;
+  toggle.textContent = `Listened · ${listenedRows.length}`;
+  toggle.classList.toggle("open", podShowListened);
+  toggle.onclick = () => {
+    podShowListened = !podShowListened;
+    loadPods().catch(showError);
+  };
+  const lbox = $("pod-listened");
+  lbox.hidden = !podShowListened || !listenedRows.length;
+  lbox.replaceChildren(...listenedRows.map((item) => podRow(item, true)));
+}
+
+function podRow(item, listened) {
+  const row = document.createElement("a");
+  row.className = listened ? "pod done" : "pod";
+  row.href = item.url;
+  row.title = item.title || item.url;
+  row.onclick = (e) => {
+    e.preventDefault();
+    chrome.tabs.create({ url: item.url });
+  };
+
+  const thumb = document.createElement("img");
+  thumb.className = "thumb";
+  thumb.src = `https://i.ytimg.com/vi/${item.youtube_id}/mqdefault.jpg`;
+  thumb.alt = "";
+
+  const text = document.createElement("span");
+  text.className = "text";
+  const name = document.createElement("span");
+  name.className = "name";
+  name.textContent = item.title || item.youtube_id;
+  const meta = document.createElement("span");
+  meta.className = "meta";
+  meta.textContent = (item.pinned_at ? "📌 " : "") + (listened
+    ? `Listened ${day(item.listened_at) || ""}`
+    : [day(item.published_on), length(item.duration_seconds)].filter(Boolean).join(" · "));
+  text.append(name, meta);
+
+  row.append(thumb, text);
+  return row;
+}
+
 // ---- tabs ----
 
 let tab = "main";
@@ -284,7 +382,9 @@ function showTab(name) {
   for (const b of $("tabs").children) b.classList.toggle("open", b.dataset.tab === tab);
   $("main").hidden = tab !== "main";
   $("listened").hidden = tab !== "listened";
+  $("pods").hidden = tab !== "pods";
   if (tab === "listened") loadListened().catch(showError);
+  if (tab === "pods") loadPods().catch(showError);
 }
 
 for (const b of $("tabs").children) b.onclick = () => showTab(b.dataset.tab);
@@ -294,7 +394,7 @@ for (const b of $("tabs").children) b.onclick = () => showTab(b.dataset.tab);
 function showSettings(show) {
   $("settings-view").hidden = !show;
   $("tabs").hidden = show;
-  if (show) $("main").hidden = $("listened").hidden = true;
+  if (show) $("main").hidden = $("listened").hidden = $("pods").hidden = true;
   else showTab(tab);
   $("server").value = settings.server || "";
   $("token").value = settings.token || "";
@@ -425,8 +525,9 @@ async function start() {
 }
 
 (async () => {
-  settings = await chrome.storage.local.get(["server", "token", "tab"]);
+  settings = await chrome.storage.local.get(["server", "token", "tab", "podFolder"]);
   tab = settings.tab || "main";
+  podFolder = settings.podFolder || null;
   await readTab();
   if (!settings.server || !settings.token) return showSettings(true);
   showTab(tab);

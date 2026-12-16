@@ -28,6 +28,7 @@
   <div class="content">
     <div id="tabs" class="tabs">
       <button class="tab" data-tab="main">Home</button>
+      <button class="tab" data-tab="pods">Pods</button>
       <button class="tab" data-tab="listened">Credit</button>
     </div>
 
@@ -37,6 +38,13 @@
 
       <h2 class="section-title">Queue</h2>
       <div id="queue" class="queue"></div>
+    </div>
+
+    <div id="pods" hidden>
+      <div id="pod-folders" class="pod-folders"></div>
+      <div id="pod-list" class="queue"></div>
+      <button id="pod-listened-toggle" class="fold" hidden></button>
+      <div id="pod-listened" class="queue" hidden></div>
     </div>
 
     <div id="listened" hidden>

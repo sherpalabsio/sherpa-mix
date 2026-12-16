@@ -432,3 +432,101 @@ button.mark:hover {
   justify-content: flex-end;
   gap: 8px;
 }
+
+/* Pods: folder names in small spaced capitals, the open one dark. */
+.pod-folders {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 14px 0 6px;
+}
+
+.pod-folder {
+  padding: 4px 0;
+  border: none;
+  background: none;
+  color: var(--grey);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.pod-folder.open {
+  color: var(--ink);
+}
+
+.pod {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.queue .pod:last-child {
+  border-bottom: none;
+}
+
+.pod .thumb {
+  flex: none;
+  width: 80px;
+  height: 45px;
+  object-fit: cover;
+  background: var(--line);
+}
+
+.pod .text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.pod .name {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pod:hover .name {
+  text-decoration: underline;
+}
+
+.pod .meta {
+  color: var(--soft);
+  font-size: 11px;
+}
+
+.pod.done .name {
+  color: var(--soft);
+}
+
+.fold {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 10px;
+  padding: 14px 0;
+  border: none;
+  background: none;
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.fold::after {
+  content: "▾";
+}
+
+.fold.open::after {
+  content: "▴";
+}
