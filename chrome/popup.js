@@ -227,7 +227,7 @@ function fillList(box, items, emptyText) {
 
 $("playlist").onclick = (e) => {
   e.preventDefault();
-  chrome.tabs.create({ url: e.currentTarget.href });
+  chrome.tabs.create({ url: e.currentTarget.href, active: false });
 };
 
 function listenedRow(item) {
@@ -241,7 +241,7 @@ function listenedRow(item) {
   name.textContent = item.title || item.youtube_id;
   name.onclick = (e) => {
     e.preventDefault();
-    chrome.tabs.create({ url: item.url });
+    chrome.tabs.create({ url: item.url, active: false });
   };
 
   const folder = document.createElement("span");
