@@ -25,6 +25,17 @@ Listen to YouTube videos as audio, offline, on iPhone. YouTube only for now.
   which need the paid Apple account. A Shortcuts automation was tried and dropped: opening
   the app is simpler.
 
+## Backup
+
+- Every night at 03:45 (UTC) the server copies the database and all audio to the NAS at home.
+- The database gets one copy per day, kept for 90 days. Audio deleted in the app stays on the NAS.
+- Set up or update: `backup/install.sh`. Log on the server: `~/sherpa_mix_backup/backup.log`.
+- The NAS side is set up by hand: a user `sherpa_mix_backup` that sees only the shared folder
+  `sherpa_mix_backups`, with the server's `~/.ssh/sherpa_mix_nas_backup.pub` as its login key.
+- Restore: stop the app, copy a `db/` file back as `/data/sherpa_mix.sqlite3` (delete the `-wal`
+  and `-shm` files next to it), copy `audio/` and `library/` back into `/data`, all owned by the
+  app's user, then start the app.
+
 ## Chrome extension (design)
 
 One icon in the toolbar. Clicking it opens a small panel:
