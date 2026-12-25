@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sherpa Mix Claude usage</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800&family=Montserrat:wght@500;600;700&display=swap">
+<style>
+  :root { --ink: #111; --soft: #555; --line: #e2e2df; }
+  [hidden] { display: none !important; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--ink);
+    background: linear-gradient(180deg, #fff, #f1f1ef) fixed;
+    font: 500 14px "Montserrat", sans-serif;
+  }
+  main { max-width: 1000px; margin: 0 auto; padding: 24px 16px 60px; }
+  h1, .big { margin: 0; font: 800 64px/0.95 "Big Shoulders Display", Impact, sans-serif; text-transform: uppercase; }
+  .big { font-size: 52px; }
+  a { color: inherit; }
+  button, input { font: inherit; color: inherit; }
+  .caps { font-size: 11px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; }
+  .back { display: inline-block; padding: 12px 0; text-decoration: none; }
+  .top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 24px; }
+  .month { display: flex; align-items: center; gap: 4px; margin-top: 4px; font-weight: 600; color: var(--soft); }
+  .month button { width: 36px; height: 36px; border: 0; background: none; cursor: pointer; font-size: 18px; }
+  .month button:disabled { opacity: .25; cursor: default; }
+  .video { margin-top: 32px; }
+  .video h2, .call { display: flex; justify-content: space-between; gap: 4px 16px; margin: 0; }
+  .video h2 { font-size: 16px; font-weight: 700; border-bottom: 2px solid var(--ink); padding-bottom: 8px; }
+  .call { flex-wrap: wrap; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .call .what { overflow-wrap: anywhere; }
+  .call .meta { color: var(--soft); }
+  .call .failed { color: #b00; }
+  .empty { margin-top: 32px; color: var(--soft); }
+  #login { display: flex; gap: 10px; margin-top: 20px; }
+  #login input { height: 40px; padding: 0 12px; border: 2px solid var(--ink); background: #fff; }
+  #login button { height: 40px; padding: 0 16px; border: 0; background: var(--ink); color: #fff; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back caps" href="/upload">Library</a>
+  <div class="top">
+    <h1>Claude usage</h1>
+    <div id="total" hidden>
+      <div class="big" id="cost"></div>
+      <div class="month">
+        <span id="month"></span>
+        <button id="older" aria-label="Month before">‹</button>
+        <button id="newer" aria-label="Month after">›</button>
+      </div>
+    </div>
+  </div>
+  <form id="login" hidden>
+    <input id="password" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password">
+    <button class="caps">Open</button>
+  </form>
+  <p id="error" class="empty" hidden></p>
+  <div id="videos"></div>
+</main>
+
+<script>
+let token = "";
+try { token = localStorage.getItem("token") || ""; } catch {}
+const $ = id => document.getElementById(id);
+const usd = v => v > 0 && v < 0.01 ? "<$0.01" : `$${v.toFixed(2)}`;
+
+function add(parent, tag, cls, text) {
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  if (text !== undefined) el.textContent = text;
+  parent.append(el);
+  return el;
+}
+
+async function show(month) {
+  $("error").hidden = true;
+  let usage;
+  try {
+    const res = await fetch("/claude/usage" + (month ? `?month=${month}` : ""), { headers: { Authorization: `Bearer ${token}` } });
+    if (res.status === 401) { $("login").hidden = false; $("password").focus(); return; }
+    if (!res.ok) throw new Error(`Server error ${res.status}.`);
+    usage = await res.json();
+  } catch (err) {
+    $("error").textContent = err.message;
+    $("error").hidden = false;
+    return;
+  }
+  const { months } = usage;
+  const at = months.indexOf(usage.month);
+  $("total").hidden = !months.length;
+  $("cost").textContent = usd(usage.cost_usd);
+  $("month").textContent = "API cost" + (usage.month ? ", " + new Date(usage.month + "-15").toLocaleDateString("en", { month: "long", year: "numeric" }) : "");
+  $("older").disabled = at >= months.length - 1;
+  $("newer").disabled = at <= 0;
+  $("older").onclick = () => show(months[at + 1]);
+  $("newer").onclick = () => show(months[at - 1]);
+
+  const list = $("videos");
+  list.textContent = "";
+  if (!usage.videos.length) add(list, "div", "empty caps", "No questions yet");
+  for (const video of usage.videos) {
+    const box = add(list, "section", "video");
+    const head = add(box, "h2");
+    add(head, "span", "", video.title || "Deleted video");
+    add(head, "span", "", usd(video.cost_usd));
+    for (const call of video.calls) {
+      const row = add(box, "div", "call");
+      add(row, "span", "what", call.question);
+      const day = new Date(call.created_at.replace(" ", "T") + "Z").toLocaleDateString("en", { month: "short", day: "numeric" });
+      const meta = add(row, "span", "meta", `${day} · ${call.tokens.toLocaleString("en")} tokens · ${usd(call.cost_usd)}`);
+      if (call.error) add(meta, "span", "failed", " · failed").title = call.error;
+    }
+  }
+}
+
+$("login").onsubmit = e => {
+  e.preventDefault();
+  token = $("password").value.trim();
+  try { localStorage.setItem("token", token); } catch {}
+  $("login").hidden = true;
+  show();
+};
+show();
+</script>
+</body>
+</html>

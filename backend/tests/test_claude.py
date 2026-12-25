@@ -109,8 +109,9 @@ def test_usage_survives_deleting_the_note(client):
     claude.answer_one(says("Dune."))
     client.delete("/notes/n1", headers=AUTH)
     usage = client.get("/claude/usage", headers=AUTH).json()
-    assert usage["total"]["cost_usd"] == 0.01 and usage["total"]["input_tokens"] == 10
-    assert usage["days"][0]["calls"] == 1 and usage["calls"][0]["question"] == "which book?"
+    assert usage["cost_usd"] == 0.01 and usage["months"] == [usage["month"]]
+    call = usage["videos"][0]["calls"][0]
+    assert (call["question"], call["tokens"]) == ("which book?", 15)
     assert client.get("/claude/usage").status_code == 401
 
 
@@ -133,3 +134,23 @@ def test_tools_read_but_never_write(client):
     assert "jNQXAC9IVRw" in claude_tools.sql("select youtube_id from items")
     with pytest.raises(sqlite3.OperationalError):
         claude_tools.sql("delete from items")
+
+
+def test_usage_per_video_and_month(client):
+    item = add_item(client)["id"]
+    with db.session() as conn:
+        for item_id, cost, at in [(item, 0.02, "2026-11-30 23:00"), (item, 0.03, "2026-12-01 01:00"),
+                                  (item, 0.01, "2026-12-02 01:00"), (999, 0.09, "2026-12-03 01:00")]:
+            conn.execute("insert into claude_calls (note_id, item_id, question, model, cost_usd, created_at)"
+                         " values ('n', ?, 'q', 'm', ?, ?)", (item_id, cost, at))
+    usage = client.get("/claude/usage", headers=AUTH).json()
+    assert (usage["month"], usage["months"]) == ("2026-12", ["2026-12", "2026-11"])
+    assert [(v["item_id"], round(v["cost_usd"], 2), len(v["calls"])) for v in usage["videos"]] == [(999, 0.09, 1), (item, 0.04, 2)]
+    assert usage["videos"][0]["title"] is None
+    old = client.get("/claude/usage?month=2026-11", headers=AUTH).json()
+    assert round(old["cost_usd"], 2) == 0.02
+
+
+def test_usage_when_nothing_was_asked(client):
+    assert client.get("/claude/usage", headers=AUTH).json() == {"month": None, "months": [], "cost_usd": 0, "videos": []}
+    assert "Claude usage" in client.get("/claude").text

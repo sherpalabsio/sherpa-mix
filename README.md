@@ -33,7 +33,7 @@ Listen to YouTube videos as audio, offline, on iPhone. YouTube only for now.
   in the thread. The old text is kept on the server.
 - Claude gets the transcript from 5 minutes before the note to 2 after, and can read the rest of
   the transcripts and the whole database (read-only), and search the web.
-- It runs Claude Code on the server on a subscription, so there is no API bill. `GET /claude/usage`
+- It runs Claude Code on the server on a subscription, so there is no API bill. The `/claude` page
   has the tokens and what they would have cost on the API.
 - The token lasts a year. Make a new one with `claude setup-token`, put it in `.envrc`, deploy.
 

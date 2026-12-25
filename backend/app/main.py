@@ -474,22 +474,27 @@ def delete_note(note_id: str) -> None:
 
 
 @api.get("/claude/usage")
-def claude_usage() -> dict:
-    """Tokens Claude used on notes and what they would have cost on the API: in total, per day
-    (UTC) and for the last 100 calls."""
-    sums = """count(*) as calls, coalesce(sum(input_tokens), 0) as input_tokens,
-        coalesce(sum(cache_write_tokens), 0) as cache_write_tokens,
-        coalesce(sum(cache_read_tokens), 0) as cache_read_tokens,
-        coalesce(sum(output_tokens), 0) as output_tokens,
-        coalesce(sum(web_searches), 0) as web_searches, coalesce(sum(cost_usd), 0) as cost_usd"""
+def claude_usage(month: str | None = None) -> dict:
+    """What Claude used on notes in a month ("2026-12", UTC, the newest one by default), per video,
+    and what it would have cost on the API. The most expensive video first."""
     with db.session() as conn:
-        total = dict(conn.execute(f"select {sums} from claude_calls").fetchone())
-        days = [dict(r) for r in conn.execute(
-            f"select date(created_at) as day, {sums} from claude_calls group by day order by day desc")]
-        calls = [dict(r) for r in conn.execute(
-            "select claude_calls.*, items.title from claude_calls left join items on items.id = item_id"
-            " order by claude_calls.id desc limit 100")]
-    return {"total": total, "days": days, "calls": calls}
+        months = [r[0] for r in conn.execute(
+            "select distinct strftime('%Y-%m', created_at) as month from claude_calls order by month desc")]
+        month = month or (months[0] if months else None)
+        rows = conn.execute(
+            """select claude_calls.*, items.title,
+                 input_tokens + cache_write_tokens + cache_read_tokens + output_tokens as tokens
+               from claude_calls left join items on items.id = item_id
+               where strftime('%Y-%m', claude_calls.created_at) = ? order by claude_calls.id desc""",
+            (month,)).fetchall()
+    videos: dict[int, dict] = {}
+    for row in rows:
+        video = videos.setdefault(row["item_id"], {
+            "item_id": row["item_id"], "title": row["title"], "cost_usd": 0, "calls": []})
+        video["cost_usd"] += row["cost_usd"]
+        video["calls"].append({k: row[k] for k in row.keys() if k not in ("item_id", "title")})
+    return {"month": month, "months": months, "cost_usd": sum(r["cost_usd"] for r in rows),
+            "videos": sorted(videos.values(), key=lambda v: -v["cost_usd"])}
 
 
 @api.get("/usage")
@@ -513,6 +518,15 @@ UPLOAD_PAGE = Path(__file__).parent / "upload.html"
 def upload_page() -> HTMLResponse:
     """The web page for adding music and audiobooks. It asks for the password itself."""
     return HTMLResponse(UPLOAD_PAGE.read_text())
+
+
+CLAUDE_PAGE = Path(__file__).parent / "claude.html"
+
+
+@app.get("/claude", include_in_schema=False)
+def claude_page() -> HTMLResponse:
+    """The web page with what Claude used. It asks for the password itself."""
+    return HTMLResponse(CLAUDE_PAGE.read_text())
 
 
 @app.get("/health")

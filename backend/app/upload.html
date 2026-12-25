@@ -82,6 +82,7 @@
     <div class="tabs">
       <button class="tab caps" data-kind="music">Music</button>
       <button class="tab caps" data-kind="book">Audiobooks</button>
+      <a class="tab caps" href="/claude" style="margin-left:auto;text-decoration:none">Claude usage</a>
     </div>
 
     <form id="new-folder" class="row">
@@ -145,7 +146,7 @@ function showError(message) {
 const folders = () => library.filter(f => f.kind === kind);
 
 function render() {
-  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", t.dataset.kind === kind));
+  document.querySelectorAll(".tab[data-kind]").forEach(t => t.classList.toggle("on", t.dataset.kind === kind));
   if (!folders().some(f => f.id === target)) target = null;
   const list = $("folders");
   list.innerHTML = "";
@@ -222,7 +223,7 @@ async function makeFolder(name) {
   return folder.id;
 }
 
-document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
+document.querySelectorAll(".tab[data-kind]").forEach(t => t.onclick = () => {
   kind = t.dataset.kind;
   try { localStorage.setItem("kind", kind); } catch {}
   render();
