@@ -25,6 +25,18 @@ Listen to YouTube videos as audio, offline, on iPhone. YouTube only for now.
   which need the paid Apple account. A Shortcuts automation was tried and dropped: opening
   the app is simpler.
 
+## Claude on notes
+
+- A note with "Claude: ..." gets a short answer in a thread under it. Every reply after that
+  gets an answer too.
+- If the note says "replace" and Claude is sure, the answer replaces the note. If not, it goes
+  in the thread. The old text is kept on the server.
+- Claude gets the transcript from 5 minutes before the note to 2 after, and can read the rest of
+  the transcripts and the whole database (read-only), and search the web.
+- It runs Claude Code on the server on a subscription, so there is no API bill. `GET /claude/usage`
+  has the tokens and what they would have cost on the API.
+- The token lasts a year. Make a new one with `claude setup-token`, put it in `.envrc`, deploy.
+
 ## Backup
 
 - Every night at 03:45 (UTC) the server copies the database and all audio to the NAS at home.

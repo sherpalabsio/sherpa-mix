@@ -61,6 +61,38 @@ create table if not exists notes (
   item_id integer not null references items(id) on delete cascade,
   at_seconds integer not null,
   text text not null,
+  created_at text not null default (datetime('now')),
+  original_text text,
+  claude_tries integer not null default 0,
+  claude_retry_at text,
+  claude_error text
+);
+
+-- The thread under a note.
+create table if not exists note_replies (
+  id text primary key,
+  note_id text not null references notes(id) on delete cascade,
+  author text not null check (author in ('me', 'claude')),
+  text text not null,
+  created_at text not null default (datetime('now'))
+);
+
+-- One row per call to Claude, kept when the note is deleted. The cost is what the API would
+-- have charged; the calls themselves run on a subscription.
+create table if not exists claude_calls (
+  id integer primary key,
+  note_id text not null,
+  item_id integer not null,
+  question text not null,
+  model text not null,
+  input_tokens integer not null default 0,
+  cache_write_tokens integer not null default 0,
+  cache_read_tokens integer not null default 0,
+  output_tokens integer not null default 0,
+  web_searches integer not null default 0,
+  cost_usd real not null default 0,
+  ms integer,
+  error text,
   created_at text not null default (datetime('now'))
 );
 """
@@ -106,6 +138,13 @@ def init() -> None:
         # What the downloader did about a hook at the start, for debugging a file that wasn't cut.
         if "hook_note" not in columns:
             conn.execute("alter table items add column hook_note text")
+        # Claude on notes: what the note said before Claude replaced it, and failed tries.
+        columns = [r["name"] for r in conn.execute("pragma table_info(notes)")]
+        if "original_text" not in columns:
+            conn.execute("alter table notes add column original_text text")
+            conn.execute("alter table notes add column claude_tries integer not null default 0")
+            conn.execute("alter table notes add column claude_retry_at text")
+            conn.execute("alter table notes add column claude_error text")
 
 
 @contextmanager

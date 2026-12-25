@@ -11,13 +11,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel
 
-from . import db, downloader, library
+from . import claude, db, downloader, library
 
 
 @asynccontextmanager
 async def lifespan(_app):
     db.init()
     downloader.start()
+    claude.start()
     library.find_all_covers()
     yield
 
@@ -369,20 +370,32 @@ class NewNote(BaseModel):
     text: str
 
 
-NOTE_SELECT = "select id, item_id, at_seconds, text, created_at from notes"
+NOTE_SELECT = "select id, item_id, at_seconds, text, created_at, original_text, claude_tries, claude_error from notes"
+
+
+def _note_out(conn, row) -> dict:
+    """The note with its thread. claude: null, waiting, thinking or failed."""
+    note = dict(row)
+    tries = note.pop("claude_tries")
+    note["replies"] = claude.replies(conn, note["id"])
+    note["claude"] = None
+    if claude.question(note, note["replies"]):
+        failed = tries >= claude.MAX_TRIES
+        note["claude"] = "thinking" if note["id"] == claude.thinking else "failed" if failed else "waiting"
+    return note
 
 
 def _note(conn, note_id: str) -> dict:
     row = conn.execute(NOTE_SELECT + " where id = ?", (note_id,)).fetchone()
     if not row:
         raise HTTPException(404, "no such note")
-    return dict(row)
+    return _note_out(conn, row)
 
 
 @api.get("/notes")
 def list_notes() -> list[dict]:
     with db.session() as conn:
-        return [dict(r) for r in conn.execute(NOTE_SELECT + " order by item_id, at_seconds")]
+        return [_note_out(conn, r) for r in conn.execute(NOTE_SELECT + " order by item_id, at_seconds").fetchall()]
 
 
 @api.post("/notes", status_code=201)
@@ -396,7 +409,9 @@ def add_note(body: NewNote) -> dict:
             "insert into notes (id, item_id, at_seconds, text) values (?, ?, ?, ?) on conflict (id) do nothing",
             (body.id, body.item_id, max(0, body.at_seconds), text),
         )
-        return _note(conn, body.id)
+        note = _note(conn, body.id)
+    claude.wake()
+    return note
 
 
 class EditNote(BaseModel):
@@ -412,13 +427,69 @@ def edit_note(note_id: str, body: EditNote) -> dict:
     with db.session() as conn:
         _note(conn, note_id)
         conn.execute("update notes set at_seconds = ?, text = ? where id = ?", (max(0, body.at_seconds), text, note_id))
-        return _note(conn, note_id)
+        claude.forget_failure(conn, note_id)
+        note = _note(conn, note_id)
+    claude.wake()
+    return note
+
+
+class NewReply(BaseModel):
+    id: str  # made by the phone, like a note's
+    text: str
+
+
+@api.post("/notes/{note_id}/replies", status_code=201)
+def add_reply(note_id: str, body: NewReply) -> dict:
+    """Adds my reply to the note's thread and returns the whole note."""
+    text = body.text.strip()
+    if not text:
+        raise HTTPException(422, "reply is empty")
+    with db.session() as conn:
+        _note(conn, note_id)
+        conn.execute(
+            "insert into note_replies (id, note_id, author, text) values (?, ?, 'me', ?) on conflict (id) do nothing",
+            (body.id, note_id, text),
+        )
+        claude.forget_failure(conn, note_id)
+        note = _note(conn, note_id)
+    claude.wake()
+    return note
+
+
+@api.post("/notes/{note_id}/retry")
+def retry_note(note_id: str) -> dict:
+    """Asks Claude again after it failed."""
+    with db.session() as conn:
+        _note(conn, note_id)
+        claude.forget_failure(conn, note_id)
+        note = _note(conn, note_id)
+    claude.wake()
+    return note
 
 
 @api.delete("/notes/{note_id}", status_code=204)
 def delete_note(note_id: str) -> None:
     with db.session() as conn:
         conn.execute("delete from notes where id = ?", (note_id,))
+
+
+@api.get("/claude/usage")
+def claude_usage() -> dict:
+    """Tokens Claude used on notes and what they would have cost on the API: in total, per day
+    (UTC) and for the last 100 calls."""
+    sums = """count(*) as calls, coalesce(sum(input_tokens), 0) as input_tokens,
+        coalesce(sum(cache_write_tokens), 0) as cache_write_tokens,
+        coalesce(sum(cache_read_tokens), 0) as cache_read_tokens,
+        coalesce(sum(output_tokens), 0) as output_tokens,
+        coalesce(sum(web_searches), 0) as web_searches, coalesce(sum(cost_usd), 0) as cost_usd"""
+    with db.session() as conn:
+        total = dict(conn.execute(f"select {sums} from claude_calls").fetchone())
+        days = [dict(r) for r in conn.execute(
+            f"select date(created_at) as day, {sums} from claude_calls group by day order by day desc")]
+        calls = [dict(r) for r in conn.execute(
+            "select claude_calls.*, items.title from claude_calls left join items on items.id = item_id"
+            " order by claude_calls.id desc limit 100")]
+    return {"total": total, "days": days, "calls": calls}
 
 
 @api.get("/usage")

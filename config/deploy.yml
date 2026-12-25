@@ -32,6 +32,7 @@ ssh:
 env:
   secret:
     - SHERPA_MIX_TOKEN
+    - CLAUDE_CODE_OAUTH_TOKEN
 
 volumes:
   - "sherpa_mix_data:/data"

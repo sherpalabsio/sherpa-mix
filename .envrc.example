@@ -2,6 +2,10 @@
 # Make one with: python3 -c 'import secrets; print(secrets.token_urlsafe(32))'
 export SHERPA_MIX_TOKEN=
 
+# Claude Code token for answering notes, made with `claude setup-token`. Same as Print Works' news
+# reader (spare account), valid until about 2027-10-11.
+export SHERPA_MIX_CLAUDE_TOKEN=
+
 # Deploy (Kamal)
 # SSH host of the home server, e.g. myhome.ddns.net
 export SHERPA_MIX_SERVER=
