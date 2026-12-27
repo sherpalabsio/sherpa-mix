@@ -321,7 +321,8 @@ def cut_start(path: Path, seconds: float) -> None:
 WORDLESS_START = 3
 WORDS_LEAD_IN = 1
 # First words later than this: more likely captions with a hole than an intro, so nothing is cut.
-WORDLESS_MAX = 120
+# Seen for real: fn2wEFmxPjc talks from the start, its captions begin at 58s. Real intros were under 15s.
+WORDLESS_MAX = 30
 
 
 def first_words(lines: list[tuple[float, float, str]]) -> float:

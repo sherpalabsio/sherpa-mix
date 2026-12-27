@@ -233,6 +233,6 @@ def test_start_is_cut_to_the_first_words(tmp_path):
     assert downloader.cut_wordless_start(path, None) == 0
     assert downloader.cut_wordless_start(path, [(0, 9, "[Music]")]) == 0
     assert downloader.cut_wordless_start(path, [(2, 5, "Hello"), talk]) == 0
-    assert downloader.cut_wordless_start(path, [(200, 205, "Hello")]) == 0
+    assert downloader.cut_wordless_start(path, [(0.65, 2.67, "[musik]"), (58, 61, "This is better")]) == 0
     assert downloader.cut_wordless_start(path, [(0, 9, "[Music]"), (9, 12, ">> (applause)"), talk]) == 12.25
     assert abs(downloader.duration(path) - 17.75) < 0.2
