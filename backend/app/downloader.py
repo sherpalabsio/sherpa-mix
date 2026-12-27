@@ -55,6 +55,10 @@ def fetch(url: str, youtube_id: str, out_dir: Path, on_progress=lambda pct: None
         cut = cut_hook(path, lines)
         notes.append(f"cut {cut:.1f}s hook" if cut else why or "no hook found")
         lines = lines and shift_captions(lines, [(0, cut)])
+    intro = cut_wordless_start(path, lines)
+    if intro:
+        notes.append(f"cut {intro:.1f}s before the first words")
+        lines = shift_captions(lines, [(0, intro)])
     silence = trim_silent_start(path)
     if lines is not None:
         save_captions(path, shift_captions(lines, [(0, silence)]))
@@ -298,13 +302,44 @@ def cut_hook(path: Path, lines: list[tuple[float, float, str]] | None) -> float:
     cut = find_hook_end(lines) if lines else 0
     if not cut:
         return 0
-    tmp = path.with_suffix(".hook" + path.suffix)
+    cut_start(path, cut)
+    log.info("cut a %.1fs hook from the start of %s", cut, path.name)
+    return cut
+
+
+def cut_start(path: Path, seconds: float) -> None:
+    """Cut this many seconds off the start of the audio."""
+    tmp = path.with_suffix(".start" + path.suffix)
     subprocess.run(
-        ["ffmpeg", "-v", "error", "-y", "-ss", f"{cut:.2f}", "-i", str(path), "-vn", "-c", "copy", str(tmp)],
+        ["ffmpeg", "-v", "error", "-y", "-ss", f"{seconds:.2f}", "-i", str(path), "-vn", "-c", "copy", str(tmp)],
         check=True,
     )
     tmp.replace(path)
-    log.info("cut a %.1fs hook from the start of %s", cut, path.name)
+
+
+# Intro music, applause: when the first words come this late or later, the audio starts just before them.
+WORDLESS_START = 3
+WORDS_LEAD_IN = 1
+# First words later than this: more likely captions with a hole than an intro, so nothing is cut.
+WORDLESS_MAX = 120
+
+
+def first_words(lines: list[tuple[float, float, str]]) -> float:
+    """Second where talking starts. Sounds like [Music], (applause) and song lines are not talking."""
+    for start, _, text in lines:
+        if re.search(r"\w", re.sub(r"\[.*?\]|\(.*?\)|♪.*?(♪|$)", "", text)):
+            return start
+    return 0
+
+
+def cut_wordless_start(path: Path, lines: list[tuple[float, float, str]] | None) -> float:
+    """Cut everything before the first words. Returns the seconds cut (0 if none)."""
+    start = first_words(lines) if lines else 0
+    if not WORDLESS_START <= start <= WORDLESS_MAX:
+        return 0
+    cut = start - WORDS_LEAD_IN
+    cut_start(path, cut)
+    log.info("cut %.1fs before the first words of %s", cut, path.name)
     return cut
 
 
@@ -324,12 +359,7 @@ def trim_silent_start(path: Path) -> float:
     if not m or float(m[1]) > 0.1 or float(m[2]) < SILENT_START:
         return 0
     cut = float(m[2]) - LEAD_IN
-    tmp = path.with_suffix(".trim" + path.suffix)
-    subprocess.run(
-        ["ffmpeg", "-v", "error", "-y", "-ss", f"{cut:.2f}", "-i", str(path), "-vn", "-c", "copy", str(tmp)],
-        check=True,
-    )
-    tmp.replace(path)
+    cut_start(path, cut)
     log.info("cut %.1fs of silence from the start of %s", cut, path.name)
     return cut
 

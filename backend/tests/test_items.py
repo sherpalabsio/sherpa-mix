@@ -222,3 +222,17 @@ def test_long_silent_start_is_cut_and_short_one_kept(tmp_path):
     assert abs(downloader.trim_silent_start(long) - 9.5) < 0.2
     assert downloader.trim_silent_start(long) == 0
     assert downloader.trim_silent_start(short) == 0
+
+
+def test_start_is_cut_to_the_first_words(tmp_path):
+    import subprocess
+    path = tmp_path / "talk.m4a"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=duration=30", "-c:a", "aac", str(path)],
+                   check=True)
+    talk = (13.25, 18.27, "Thank you very much.")
+    assert downloader.cut_wordless_start(path, None) == 0
+    assert downloader.cut_wordless_start(path, [(0, 9, "[Music]")]) == 0
+    assert downloader.cut_wordless_start(path, [(2, 5, "Hello"), talk]) == 0
+    assert downloader.cut_wordless_start(path, [(200, 205, "Hello")]) == 0
+    assert downloader.cut_wordless_start(path, [(0, 9, "[Music]"), (9, 12, ">> (applause)"), talk]) == 12.25
+    assert abs(downloader.duration(path) - 17.75) < 0.2
