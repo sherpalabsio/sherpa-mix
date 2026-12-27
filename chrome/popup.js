@@ -224,7 +224,11 @@ const THUMB = (filled) => svg(
     + (filled ? ' fill="currentColor"' : "") + "/>",
   2,
 );
-const CROSS = svg('<path d="M18 6 6 18M6 6l12 12"/>', 2.4);
+const THUMB_DOWN = (filled) => svg(
+  '<path d="M17 14V2"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"'
+    + (filled ? ' fill="currentColor"' : "") + "/>",
+  2,
+);
 
 async function loadListened() {
   const items = await api("/items?list=listened"); // newest listen first
@@ -283,7 +287,7 @@ function listenedRow(item) {
     name,
     folder,
     mark("like", THUMB(!!item.credited_at), "Watched and liked on YouTube", !!item.credited_at, "credited"),
-    mark("skip", CROSS, "Not worth it", !!item.skipped_at, "skipped"),
+    mark("skip", THUMB_DOWN(!!item.skipped_at), "Didn't like it", !!item.skipped_at, "skipped"),
   );
   return row;
 }
