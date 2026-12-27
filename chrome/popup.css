@@ -471,6 +471,23 @@ button.mark:hover {
   border-bottom: none;
 }
 
+.pod.current {
+  margin: 0 -10px;
+  padding: 8px 10px;
+  background: #ecece8;
+}
+
+.pod button.pin {
+  margin-left: auto;
+  flex: none;
+  color: #b5b5b5;
+}
+
+.pod button.pin.on,
+.pod button.pin:hover {
+  color: var(--ink);
+}
+
 .pod .thumb {
   flex: none;
   width: 80px;

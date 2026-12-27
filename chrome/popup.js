@@ -22,7 +22,7 @@ const STAGES = {
 };
 
 let settings = {};
-let video = null; // { url, title } when the current tab is a YouTube video
+let video = null; // { url, id, title } when the current tab is a YouTube video
 let videoFolder = null; // the folder that video is in, if it was added
 let videoItemId = null; // and its id, to delete it
 
@@ -70,11 +70,21 @@ function isYouTubeVideo(url) {
   }
 }
 
+// watch?v=ID, youtu.be/ID, /shorts/ID, /live/ID
+function youTubeId(url) {
+  const u = new URL(url);
+  return u.searchParams.get("v") || u.pathname.split("/").filter(Boolean).pop();
+}
+
 async function readTab() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (tab && isYouTubeVideo(tab.url)) {
     // "(3) Some talk - YouTube" -> "Some talk"
-    video = { url: tab.url, title: tab.title.replace(/^\(\d+\)\s*/, "").replace(/\s*-\s*YouTube$/, "") };
+    video = {
+      url: tab.url,
+      id: youTubeId(tab.url),
+      title: tab.title.replace(/^\(\d+\)\s*/, "").replace(/\s*-\s*YouTube$/, ""),
+    };
   }
   $("video").hidden = !!video;
 }
@@ -104,13 +114,17 @@ function folderButton(name) {
   return b;
 }
 
+// Adds the video, or moves it here when it is already in another folder.
 async function addTo(folder) {
   showError(null);
   try {
-    await api("/items", {
+    const item = await api("/items", {
       method: "POST",
       body: JSON.stringify({ url: video.url, folder, title: video.title }),
     });
+    if (item.folder !== folder) {
+      await api(`/items/${item.id}/move`, { method: "POST", body: JSON.stringify({ folder }) });
+    }
     await Promise.all([loadFolders(), loadQueue()]);
   } catch (err) {
     showError(err);
@@ -278,6 +292,13 @@ function listenedRow(item) {
 
 let podFolder = null;
 let podShowListened = false;
+let podJumped = false; // the list opens at the video on screen, once
+
+const PIN = (filled) => svg(
+  '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"'
+    + (filled ? ' fill="currentColor"' : "") + "/>",
+  2,
+);
 
 function day(text) {
   if (!text) return null;
@@ -302,6 +323,11 @@ async function loadPods() {
     api("/folders"), api("/items?list=todo"), api("/items?list=listened"),
   ]);
   const names = folders.map((f) => f.name);
+  const current = !podJumped && video && [...todo, ...listened].find((i) => i.youtube_id === video.id);
+  if (current) {
+    podFolder = current.folder;
+    podShowListened = listened.includes(current);
+  }
   if (!names.includes(podFolder)) podFolder = names[0] || null;
 
   const tabs = $("pod-folders");
@@ -339,11 +365,15 @@ async function loadPods() {
   const lbox = $("pod-listened");
   lbox.hidden = !podShowListened || !listenedRows.length;
   lbox.replaceChildren(...listenedRows.map((item) => podRow(item, true)));
+
+  if (current) $("pods").querySelector(".pod.current")?.scrollIntoView({ block: "center" });
+  podJumped = true;
 }
 
 function podRow(item, listened) {
   const row = document.createElement("a");
   row.className = listened ? "pod done" : "pod";
+  row.classList.toggle("current", item.youtube_id === video?.id);
   row.href = item.url;
   row.title = item.title || item.url;
   row.onclick = (e) => {
@@ -363,12 +393,28 @@ function podRow(item, listened) {
   name.textContent = item.title || item.youtube_id;
   const meta = document.createElement("span");
   meta.className = "meta";
-  meta.textContent = (item.pinned_at ? "📌 " : "") + (listened
+  meta.textContent = listened
     ? `Listened ${day(item.listened_at) || ""}`
-    : [day(item.published_on), length(item.duration_seconds)].filter(Boolean).join(" · "));
+    : [day(item.published_on), length(item.duration_seconds)].filter(Boolean).join(" · ");
   text.append(name, meta);
 
-  row.append(thumb, text);
+  const pin = document.createElement("button");
+  pin.className = item.pinned_at ? "mark pin on" : "mark pin";
+  pin.title = item.pinned_at ? "Unpin" : "Pin";
+  pin.innerHTML = PIN(!!item.pinned_at);
+  pin.onclick = async (e) => {
+    e.preventDefault(); // the row itself is a link
+    e.stopPropagation();
+    showError(null);
+    try {
+      await api(`/items/${item.id}/${item.pinned_at ? "unpin" : "pin"}`, { method: "POST" });
+      await loadPods();
+    } catch (err) {
+      showError(err);
+    }
+  };
+
+  row.append(thumb, text, pin);
   return row;
 }
 
