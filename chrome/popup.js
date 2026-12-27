@@ -371,12 +371,15 @@ async function loadPods() {
 }
 
 function podRow(item, listened) {
-  const row = document.createElement("a");
+  const row = document.createElement("div");
   row.className = listened ? "pod done" : "pod";
   row.classList.toggle("current", item.youtube_id === video?.id);
-  row.href = item.url;
-  row.title = item.title || item.url;
-  row.onclick = (e) => {
+
+  const link = document.createElement("a");
+  link.className = "link";
+  link.href = item.url;
+  link.title = item.title || item.url;
+  link.onclick = (e) => {
     e.preventDefault();
     chrome.tabs.create({ url: item.url });
   };
@@ -402,9 +405,7 @@ function podRow(item, listened) {
   pin.className = item.pinned_at ? "mark pin on" : "mark pin";
   pin.title = item.pinned_at ? "Unpin" : "Pin";
   pin.innerHTML = PIN(!!item.pinned_at);
-  pin.onclick = async (e) => {
-    e.preventDefault(); // the row itself is a link
-    e.stopPropagation();
+  pin.onclick = async () => {
     showError(null);
     try {
       await api(`/items/${item.id}/${item.pinned_at ? "unpin" : "pin"}`, { method: "POST" });
@@ -414,7 +415,23 @@ function podRow(item, listened) {
     }
   };
 
-  row.append(thumb, text, pin);
+  const del = document.createElement("button");
+  del.className = "mark trash";
+  del.title = "Delete";
+  del.innerHTML = TRASH_ICON;
+  del.onclick = async () => {
+    if (!(await confirmDialog(`Delete "${item.title || item.youtube_id}"? This can't be undone.`))) return;
+    showError(null);
+    try {
+      await api(`/items/${item.id}`, { method: "DELETE" });
+      await loadPods();
+    } catch (err) {
+      showError(err);
+    }
+  };
+
+  link.append(thumb, text);
+  row.append(link, pin, del);
   return row;
 }
 

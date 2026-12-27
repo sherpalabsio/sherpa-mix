@@ -463,6 +463,14 @@ button.mark:hover {
   gap: 10px;
   padding: 8px 0;
   border-bottom: 1px solid var(--line);
+}
+
+.pod .link {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
   color: var(--ink);
   text-decoration: none;
 }
@@ -477,14 +485,17 @@ button.mark:hover {
   background: #ecece8;
 }
 
-.pod button.pin {
-  margin-left: auto;
+.pod button.mark {
   flex: none;
   color: #b5b5b5;
 }
 
+.pod button.trash {
+  margin-left: -6px;
+}
+
 .pod button.pin.on,
-.pod button.pin:hover {
+.pod button.mark:hover {
   color: var(--ink);
 }
 
@@ -511,7 +522,7 @@ button.mark:hover {
   text-overflow: ellipsis;
 }
 
-.pod:hover .name {
+.pod .link:hover .name {
   text-decoration: underline;
 }
 
