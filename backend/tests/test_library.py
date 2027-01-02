@@ -71,6 +71,23 @@ def test_delete_folder_removes_files(client):
     assert list(db.library_dir().iterdir()) == []
 
 
+def test_move_to_another_folder(client):
+    dune, emma = folder(client), folder(client, "Emma")
+    track = upload(client, dune, "a.mp3", b"one").json()["id"]
+    moved = client.post(f"/library/tracks/{track}/move", json={"folder_id": emma}, headers=AUTH).json()
+    assert {f["name"]: [t["id"] for t in f["tracks"]] for f in moved} == {"Dune": [], "Emma": [track]}
+    assert client.get(f"/library/tracks/{track}/audio", headers=AUTH).content == b"one"
+
+
+def test_move_never_overwrites(client):
+    dune, emma = folder(client), folder(client, "Emma")
+    track = upload(client, dune, "a.mp3").json()["id"]
+    upload(client, emma, "a.mp3")
+    assert client.post(f"/library/tracks/{track}/move", json={"folder_id": emma}, headers=AUTH).status_code == 409
+    assert client.post(f"/library/tracks/{track}/move", json={"folder_id": 99}, headers=AUTH).status_code == 404
+    assert [len(f["tracks"]) for f in client.get("/library", headers=AUTH).json()] == [1, 1]
+
+
 def test_usage(client):
     upload(client, folder(client), "a.mp3", b"12345")
     usage = client.get("/usage", headers=AUTH).json()

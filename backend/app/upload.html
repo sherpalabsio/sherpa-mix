@@ -61,6 +61,9 @@
   .tracks { margin: 0 0 12px 18px; }
   .track { display: flex; align-items: center; gap: 12px; min-height: 36px; border-top: 1px solid var(--line); font-size: 13px; }
   .track .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .track[draggable] { cursor: grab; }
+  .folder.over .folder-head, .folder.over .folder-head .meta, .folder.over .folder-head .icon { background: var(--ink); color: #fff; }
+  .folder.over .folder-head { box-shadow: -12px 0 var(--ink), 12px 0 var(--ink); }
   .empty { color: var(--grey); padding: 18px 0; }
   #error { color: #b00; margin: 10px 0 0; font-size: 12px; }
 </style>
@@ -185,12 +188,34 @@ function render() {
       try { library = await api(`/library/folders/${folder.id}`, { method: "DELETE" }); render(); }
       catch (err) { showError(err.message); }
     };
+    // A file dragged here from another folder moves here.
+    el.ondragover = e => {
+      if (!e.dataTransfer.types.includes("track")) return;
+      e.preventDefault();
+      el.classList.add("over");
+    };
+    el.ondragleave = e => { if (!el.contains(e.relatedTarget)) el.classList.remove("over"); };
+    el.ondrop = async e => {
+      const id = Number(e.dataTransfer.getData("track"));
+      if (!id) return;
+      e.preventDefault();
+      el.classList.remove("over");
+      if (folder.tracks.some(t => t.id === id)) return;
+      showError("");
+      try { library = await api(`/library/tracks/${id}/move`, json({ folder_id: folder.id })); render(); }
+      catch (err) { showError(err.message); }
+    };
     if (open.has(folder.id)) {
       const tracks = document.createElement("div");
       tracks.className = "tracks";
       for (const track of folder.tracks) {
         const row = document.createElement("div");
         row.className = "track";
+        row.draggable = true;
+        row.ondragstart = e => {
+          e.dataTransfer.setData("track", track.id);
+          e.dataTransfer.effectAllowed = "move";
+        };
         row.innerHTML = `<span class="name"></span><span class="meta">${track.duration_seconds ? length(track.duration_seconds) : ""}</span><button class="icon" title="Delete file">✕</button>`;
         row.querySelector(".name").textContent = track.name;
         row.querySelector(".icon").onclick = async () => {
@@ -247,7 +272,7 @@ $("picker").onchange = () => {
   addLoose([...$("picker").files]);
   $("picker").value = "";
 };
-drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragover = e => { if (!e.dataTransfer.types.includes("Files")) return; e.preventDefault(); drop.classList.add("over"); };
 drop.ondragleave = () => drop.classList.remove("over");
 drop.ondrop = async e => {
   e.preventDefault();

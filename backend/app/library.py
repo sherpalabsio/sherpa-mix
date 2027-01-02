@@ -290,6 +290,30 @@ def track_audio(track_id: int) -> FileResponse:
     return FileResponse(db.library_dir() / row["file_name"], media_type=AUDIO_TYPES[Path(row["file_name"]).suffix])
 
 
+class MoveTo(BaseModel):
+    folder_id: int
+
+
+@router.post("/tracks/{track_id}/move")
+def move_track(track_id: int, body: MoveTo) -> list[dict]:
+    """Puts the file in another folder. Its id stays, so the phone keeps its copy and its place in it."""
+    with db.session() as conn:
+        track = conn.execute("select * from tracks where id = ?", (track_id,)).fetchone()
+        if not track:
+            raise HTTPException(404, "no such file")
+        folder = _folder(conn, body.folder_id)
+        taken = conn.execute(
+            "select 1 from tracks where folder_id = ? and original_name = ? and id != ?",
+            (folder["id"], track["original_name"], track_id),
+        ).fetchone()
+        if taken:
+            raise HTTPException(409, f"{folder['name']} already has a file called {track['original_name']}")
+        conn.execute("update tracks set folder_id = ? where id = ?", (folder["id"], track_id))
+    in_background(find_cover, folder["id"])
+    with db.session() as conn:
+        return _library(conn)
+
+
 @router.delete("/tracks/{track_id}", status_code=204)
 def delete_track(track_id: int) -> None:
     with db.session() as conn:
